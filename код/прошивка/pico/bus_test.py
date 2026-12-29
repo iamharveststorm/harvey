@@ -3,7 +3,8 @@
 # Норма из протокола стенда: обмен с приводом ≤ 1 мс, ни одной ошибки.
 #
 # Запуск: Thonny → открыть этот файл на Pico → Run (F5). Остановить — Stop/Ctrl+C: приводы отпустятся.
-# Перед запуском: блок питания 6,0 В / 3 А в клеммник адаптера, перемычки адаптера — на внешний UART (см. README).
+# Перед запуском: перемычки Waveshare — A (UART–SERVO), соединение TX–TX / RX–RX (официальная wiki Waveshare).
+# Питание STS3032 через Waveshare не подавать, пока не подтверждена работа платы от 6 В; см. README.
 
 import math
 import time
@@ -35,7 +36,7 @@ def run(bus=None, minutes=MINUTES, sleep=time.sleep, clock=now_s):
         else:
             print("  №%d: не отвечает" % i)
     if not alive:
-        print("Никого. Проверь: 6 В на клеммнике, перемычки адаптера на UART, GP0 → RX, GP1 ← TX, общая земля.")
+        print("Никого. Проверь: питание по допустимой схеме, перемычки A (UART–SERVO), GP0 → TX, GP1 → RX, общую землю.")
         return False
     for v in alive:
         if bus.state(v)[2] > 7.0:

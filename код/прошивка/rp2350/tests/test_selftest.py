@@ -135,6 +135,42 @@ def test_beacon_loopback_reports_a_receiver_that_got_nothing(monkeypatch):
     assert not r["ok"] and r["counts"][1] == [0, 0] and r["silent"] == ["center"]
 
 
+def test_beacon_loopback_generates_on_second_core_and_waits(monkeypatch):
+    monkeypatch.setattr(beacon, "Pin", FakePin)
+    clock = [0]
+    pins_in = [FakePin(1) for _ in range(3)]
+    b = beacon.Beacon(*pins_in, clock_us=lambda: clock[0])
+    pending = []
+
+    def start_thread(job, args):
+        pending.append(job)
+
+    def sleep_ms(ms):
+        clock[0] += ms * 1000
+        if pending:
+            pending.pop()()
+
+    def sleep_us(us):
+        clock[0] += us
+
+    r = selftest.beacon_loopback(b, Wire(*pins_in), sleep_us, cycles=30,
+                                 start_thread=start_thread, ticks_ms=lambda: clock[0] // 1000, sleep_ms=sleep_ms)
+    assert r["ok"] and r["finished"] and r["counts"] == [[30, 30]] * 3
+    assert not pending and clock[0] > 0
+
+
+def test_beacon_loopback_stops_if_second_core_does_not_finish():
+    b = type("NoBeacon", (), {"take": lambda self: ((0, 0), (0, 0), (0, 0))})()
+    clock = [0]
+
+    def sleep_ms(ms):
+        clock[0] += ms
+
+    r = selftest.beacon_loopback(b, None, cycles=1, start_thread=lambda job, args: None,
+                                 ticks_ms=lambda: clock[0], sleep_ms=sleep_ms)
+    assert not r["ok"] and not r["finished"]
+
+
 # ---------- I2C ----------
 def test_i2c_scan_names_the_known_devices():
     xshut = FakePin(1)

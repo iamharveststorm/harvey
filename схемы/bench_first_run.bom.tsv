@@ -1,0 +1,10 @@
+Id	Description	Qty	Unit	Designators
+1	Cable, 1,25 мм 3-pin (кабель привода), 3 x 26 AWG	0.15	m	W3
+2	Cable, 5264 3-pin (кабель из коробки привода), 3 x 22 AWG	0.15	m	W2
+3	Cable, USB-C — USB-A, 1 x 24 AWG	1	m	W4
+4	Cable, банан → крокодил, 2 x 18 AWG	0.5	m	W1
+5	Connector, FE-URT-2 — адаптер шины Feetech, USB-C · чип WCH CH343 → COM6 · шина 1 Мбод, 6 pins	1		URT
+6	Connector, STS3032-C036 — стенд, ID 1 · качалка снята, вал свободен, 3 pins	1		SERVO
+7	Connector, Лабораторный БП 30 В 10 А, RDD-3010S или аналог · провода «банан — крокодил», 2 pins	1		PSU
+8	Connector, Ноутбук, Windows · драйвер CH343SER, 1 pins	1		PC
+9	Connector, Плата-переходник (из коробки привода), 1,25 мм ↔ 5264, 6 pins	1		ADP

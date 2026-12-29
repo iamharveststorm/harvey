@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09121f">
+  <title>Harvey OS — Компакт мини</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">H</span>
+        <div>
+          <strong>Harvey OS</strong>
+          <span>Компакт мини</span>
+        </div>
+      </div>
+      <nav class="side-nav" aria-label="Разделы панели">
+        <button class="nav-button" type="button" data-view="today"><span>01</span>Сегодня</button>
+        <button class="nav-button" type="button" data-view="purchases"><span>02</span>Покупки</button>
+        <button class="nav-button" type="button" data-view="prints"><span>03</span>Печать</button>
+        <button class="nav-button" type="button" data-view="stages"><span>04</span>Этапы</button>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="local-label">Локальное рабочее пространство</span>
+        <span class="sync-label" id="sideSync">Подключение…</span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">ПУЛЬТ ПРОЕКТА</p>
+          <h1 id="viewTitle">Сегодня</h1>
+        </div>
+        <div class="top-actions">
+          <span class="save-state" id="saveState" role="status"><i></i><span>Подключение…</span></span>
+          <button class="icon-button" id="refreshButton" type="button" aria-label="Обновить данные" title="Обновить данные">Обновить</button>
+          <button class="secondary-button" id="exportButton" type="button">Экспорт JSON</button>
+        </div>
+      </header>
+
+      <section id="todayView" data-panel="today" aria-labelledby="todayHeading">
+        <article class="hero-card">
+          <div class="hero-orbit" aria-hidden="true"></div>
+          <div class="hero-content">
+            <p class="hero-kicker">СЛЕДУЮЩИЙ ШАГ</p>
+            <h2 id="todayHeading">Загрузка проекта…</h2>
+            <p id="heroDescription">Получаем актуальное состояние из локального JSON.</p>
+            <button class="primary-button" id="heroButton" type="button">Открыть этапы</button>
+          </div>
+          <div class="hero-signature" aria-hidden="true"><span>H</span><i></i><i></i></div>
+        </article>
+        <div class="progress-grid" id="progressGrid"></div>
+        <section class="attention-section" aria-labelledby="attentionHeading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ФОКУС</p>
+              <h2 id="attentionHeading">Что требует внимания</h2>
+            </div>
+            <span class="soft-badge" id="attentionCount"></span>
+          </div>
+          <div class="attention-list" id="attentionList"></div>
+        </section>
+      </section>
+
+      <section id="purchasesView" data-panel="purchases" aria-labelledby="purchasesHeading" hidden>
+        <div class="section-heading view-heading">
+          <div>
+            <p class="eyebrow">ЗАКУПКА И ПРИЁМКА</p>
+            <h2 id="purchasesHeading">Комплектация мини</h2>
+            <p>Отмечайте заказ, фактическое количество и результат проверки.</p>
+          </div>
+          <div class="cost-card"><span>Известная стоимость</span><strong id="knownCost">—</strong><small>Только позиции с указанной ценой</small></div>
+        </div>
+        <div class="filters" aria-label="Фильтры покупок">
+          <label class="search-field"><span>Поиск</span><input id="purchaseSearch" type="search" placeholder="Название или текст поиска" autocomplete="off"></label>
+          <label><span>Статус</span><select id="purchaseStatusFilter"><option value="all">Все статусы</option></select></label>
+          <label><span>Категория</span><select id="purchaseCategoryFilter"><option value="all">Все категории</option></select></label>
+        </div>
+        <div class="list-meta" id="purchaseListMeta"></div>
+        <div class="card-grid" id="purchaseList"></div>
+      </section>
+
+      <section id="printsView" data-panel="prints" aria-labelledby="printsHeading" hidden>
+        <div class="section-heading view-heading">
+          <div>
+            <p class="eyebrow">ПОДГОТОВКА ДЕТАЛЕЙ</p>
+            <h2 id="printsHeading">Очередь 3D-печати</h2>
+            <p>17 деталей и комплектов из актуального набора STL.</p>
+          </div>
+          <div class="material-legend"><span><i class="pla-dot"></i>PLA</span><span><i class="tpu-dot"></i>TPU</span></div>
+        </div>
+        <div class="gate-notice" id="printGate" role="note"></div>
+        <div class="card-grid print-grid" id="printList"></div>
+      </section>
+
+      <section id="stagesView" data-panel="stages" aria-labelledby="stagesHeading" hidden>
+        <div class="section-heading view-heading">
+          <div>
+            <p class="eyebrow">МАРШРУТ СБОРКИ</p>
+            <h2 id="stagesHeading">Девять этапов до первого Харви</h2>
+            <p>Каждый следующий этап опирается на результат предыдущего.</p>
+          </div>
+          <span class="soft-badge">Общий прогресс <strong id="stagePercent">0%</strong></span>
+        </div>
+        <div class="timeline" id="stageTimeline"></div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Разделы панели на телефоне">
+    <button class="nav-button" type="button" data-view="today"><span>01</span>Сегодня</button>
+    <button class="nav-button" type="button" data-view="purchases"><span>02</span>Покупки</button>
+    <button class="nav-button" type="button" data-view="prints"><span>03</span>Печать</button>
+    <button class="nav-button" type="button" data-view="stages"><span>04</span>Этапы</button>
+  </nav>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

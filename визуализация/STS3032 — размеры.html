@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STS3032 — что измерить</title>
+<style>
+:root{--bg:#edf2f5;--panel:#fff;--ink:#1d2b36;--muted:#5c6b76;--line:#cbd7df;--accent:#0b7a75;--navy:#16324f;--orange:#e8890c;--red:#c63d4f}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{position:fixed;top:14px;left:14px;width:340px;max-height:calc(100vh - 28px);overflow-y:auto;padding:18px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 36px rgba(22,50,79,.10)}
+h1{font-size:23px;line-height:1.15;margin:0 0 6px;color:var(--navy)}h2{font-size:14px;margin:18px 0 8px;color:var(--navy)}p{margin:6px 0;color:var(--muted)}
+.badge{display:inline-block;padding:4px 8px;border-radius:8px;background:#e8f5f1;color:var(--accent);font-size:12px;font-weight:600;margin-bottom:10px}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:7px}.buttons button,button.view{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:8px 9px;font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.buttons button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+button.view{background:#eef3f7;cursor:pointer;margin:4px 4px 0 0}
+.note{border-left:4px solid var(--orange);background:#fff4e5;padding:10px 12px;border-radius:8px;margin-top:12px;color:#714300}
+.stop{border-left-color:var(--red);background:#fff0f1;color:#7f2633}
+.small{font-size:12px}.legend{display:flex;gap:8px;align-items:flex-start;margin-top:8px}.dot{width:10px;height:10px;border-radius:50%;margin-top:4px;flex:none}
+@media(max-width:720px){.panel{left:8px;right:8px;top:8px;width:auto;max-height:48vh;padding:14px}h1{font-size:20px}.buttons{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Трёхмерная модель привода STS3032 с размерами"></div>
+<aside class="panel">
+  <span class="badge">Модель для замеров</span>
+  <h1>STS3032: что измерить</h1>
+  <p>Вращайте модель мышью или пальцем, приближайте колесом. Кнопки включают размерные линии.</p>
+  <h2>Два главных размера</h2>
+  <div class="buttons" id="mainDims">
+    <button data-dim="horn_top" aria-pressed="true">horn_top<br><b>4,8 мм</b></button>
+    <button data-dim="shaft_from_end" aria-pressed="true">shaft_from_end<br><b>5,7 мм</b></button>
+  </div>
+  <div class="note"><b>Допуск:</b> если фактический размер отличается от CAD больше чем на <b>0,3 мм</b>, модель и STL нужно исправить.</div>
+  <h2>Остальные размеры</h2>
+  <div class="buttons" id="otherDims">
+    <button data-dim="body_L" aria-pressed="false">body_L · 23 мм</button>
+    <button data-dim="body_T" aria-pressed="false">body_T · 12 мм</button>
+    <button data-dim="body_D" aria-pressed="false">body_D · 27,5 мм</button>
+    <button data-dim="holes_y" aria-pressed="false">holes_y · 16 мм</button>
+    <button data-dim="holes_x" aria-pressed="false">holes_x · 3 позиции</button>
+    <button data-dim="horn_D" aria-pressed="false">horn_D · Ø13 мм</button>
+    <button data-dim="horn_pcd" aria-pressed="false">horn_pcd · Ø10 мм</button>
+  </div>
+  <h2>Ракурс</h2>
+  <button class="view" data-view="home">Общий вид</button>
+  <button class="view" data-view="top">Сверху</button>
+  <button class="view" data-view="side">Сбоку</button>
+  <button class="view" data-view="horn">Качалка</button>
+  <h2>Как читать модель</h2>
+  <div class="legend"><span class="dot" style="background:#e8890c"></span><span><b>horn_top</b> — от торца корпуса до плоскости качалки, не до конца вала.</span></div>
+  <div class="legend"><span class="dot" style="background:#2e8b57"></span><span><b>shaft_from_end</b> — от ближнего торца корпуса до центра вала.</span></div>
+  <p class="small">Измерьте каждый размер 3 раза и сфотографируйте положение штангенциркуля вместе с показаниями.</p>
+  <div class="note stop small"><b>Питание не нужно.</b> Не измеряйте расстояние до головки винта или до конца вала: это другие размеры.</div>
+</aside>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script>
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setClearColor(0xedf2f5);
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(36,1,0.1,1000);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.target.set(-4,-4,-5);
+scene.add(new THREE.HemisphereLight(0xffffff,0x758494,1.1));
+const keyLight=new THREE.DirectionalLight(0xffffff,1.25);keyLight.position.set(30,45,35);scene.add(keyLight);
+const fillLight=new THREE.DirectionalLight(0xbcd8ff,0.45);fillLight.position.set(-35,10,-25);scene.add(fillLight);
+const model=new THREE.Group();model.rotation.x=-Math.PI/2;scene.add(model);
+const material=(color,roughness=.65,metalness=.05)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const bodyMat=material(0x24292e,.52,.18), hornMat=material(0xc3cbd1,.35,.55), darkMat=material(0x111518,.7), steelMat=material(0x8d989f,.3,.65);
+function box(w,h,d,x,y,z,mat=bodyMat){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);model.add(mesh);return mesh}
+function cylinder(radius,height,x,y,z,mat=hornMat,segments=48){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,segments),mat);mesh.rotation.x=Math.PI/2;mesh.position.set(x,y,z);model.add(mesh);return mesh}
+box(23,12,27.5,-5.8,0,-13.75);
+cylinder(6.5,4.8,0,0,2.4);
+cylinder(2.1,7.5,0,0,7.0,steelMat);
+cylinder(2.8,1.2,0,0,4.95,steelMat);
+for(const x of[-14.8,-5.8,3.2])for(const y of[-8,8])cylinder(1.05,0.35,x,y,0.18,darkMat,20);
+for(let i=0;i<8;i++){const a=i*Math.PI/4;cylinder(.65,.3,5*Math.cos(a),5*Math.sin(a),4.95,darkMat,16)}
+const grid=new THREE.GridHelper(90,18,0xaebdca,0xd5dfe6);grid.rotation.x=Math.PI/2;grid.position.z=-33;model.add(grid);
+const dims=new Map();
+function line(a,b,color){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]);return new THREE.Line(g,new THREE.LineBasicMaterial({color}))}
+function cone(point,direction,color){const mesh=new THREE.Mesh(new THREE.ConeGeometry(.38,1.1,16),new THREE.MeshBasicMaterial({color}));mesh.position.set(...point);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...direction).normalize());return mesh}
+function label(text,color){const c=document.createElement('canvas');c.width=640;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='rgba(255,255,255,.94)';ctx.beginPath();ctx.roundRect(4,4,632,120,22);ctx.fill();ctx.strokeStyle='#cbd7df';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#'+color.toString(16).padStart(6,'0');ctx.font='bold 36px Segoe UI, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,320,65);const texture=new THREE.CanvasTexture(c);texture.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false}));sprite.scale.set(13,2.6,1);sprite.renderOrder=20;return sprite}
+function dimension(id,start,end,color,text,textPos,extensions=[]){const g=new THREE.Group();g.add(line(start,end,color));const dir=[end[0]-start[0],end[1]-start[1],end[2]-start[2]];g.add(cone(start,dir,color));g.add(cone(end,dir.map(v=>-v),color));for(const points of extensions)g.add(line(points[0],points[1],color));const sprite=label(text,color);sprite.position.set(...textPos);g.add(sprite);model.add(g);dims.set(id,g);return g}
+const C={orange:0xe8890c,green:0x2e8b57,blue:0x2878c8,purple:0x845ec2,red:0xc63d4f,cyan:0x008ba3,yellow:0xb07900,pink:0xb34a78};
+dimension('horn_top',[9,-4,0],[9,-4,4.8],C.orange,'horn_top = 4,8 мм',[11,-4,2.4],[[[0,-4,0],[9,-4,0]],[[0,-4,4.8],[9,-4,4.8]]]);
+dimension('shaft_from_end',[0,-9,-3],[5.7,-9,-3],C.green,'shaft_from_end = 5,7 мм',[2.85,-9,-6],[[[0,-9,0],[0,-9,-3]],[[5.7,-9,0],[5.7,-9,-3]]]);
+dimension('body_L',[-17.3,7,-5],[5.7,7,-5],C.blue,'body_L = 23 мм',[-12,10,-5]);
+dimension('body_T',[-12,-6,-10],[-12,6,-10],C.purple,'body_T = 12 мм',[-15,0,-10]);
+dimension('body_D',[7,0,-27.5],[7,0,0],C.red,'body_D = 27,5 мм',[10,0,-13.75]);
+dimension('holes_y',[-14.8,-8,.6],[-14.8,8,.6],C.cyan,'holes_y = 16 мм',[-18,0,1]);
+dimension('holes_x',[-14.8,10,.6],[3.2,10,.6],C.cyan,'holes_x: −14,8 / −5,8 / +3,2',[-5.8,10,2]);
+dimension('horn_D',[-6.5,0,5.5],[6.5,0,5.5],C.yellow,'horn_D = Ø13 мм',[0,0,8]);
+dimension('horn_pcd',[-5,0,5.8],[5,0,5.8],C.pink,'horn_pcd = Ø10 мм',[0,0,9]);
+for(const [id,g] of dims)g.visible=id==='horn_top'||id==='shaft_from_end';
+document.querySelectorAll('[data-dim]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.dim;const group=dims.get(id);group.visible=!group.visible;button.setAttribute('aria-pressed',String(group.visible))}));
+const views={home:{position:[48,35,50],target:[-4,-4,-5]},top:{position:[0,80,1],target:[-5,0,-5]},side:{position:[55,2,10],target:[-4,0,-5]},horn:{position:[20,18,24],target:[0,0,2]}};
+function setView(name){const v=views[name];camera.position.set(...v.position);controls.target.set(...v.target);controls.update()}
+setView('home');
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.view)));
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera)});
+</script>
+</body>
+</html>

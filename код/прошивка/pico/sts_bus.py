@@ -1,6 +1,7 @@
 # Харви — шина приводов Feetech STS (STS3032, STS3215) для Pico 2 на MicroPython.
 #
-# Pico 2 — UART0: GP0 (TX) → RX адаптера шины, GP1 (RX) ← TX адаптера, GND — GND.
+# Pico 2 — UART0 на Waveshare Bus Servo Adapter (A): GP0 (TX) → TX, GP1 (RX) → RX, GND — GND.
+# Так указано в официальной wiki Waveshare; перемычки адаптера — A (UART–SERVO).
 # Адаптер (Waveshare Bus Servo Adapter (A) или FE-URT-1) сам переключает направление полудуплекса.
 # Пакет: FF FF ID LEN INSTR PARAMS CHK, CHK = ~(ID + LEN + INSTR + sum(PARAMS)) & 0xFF — как в код/стенд привода/harvey_bench/sts.py.
 # Файл работает и на ПК (CPython) — для проверки с имитацией: см. README.

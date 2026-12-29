@@ -24,3 +24,7 @@ graphify-out/*.sig
 # pytest и модели речи «большого мозга» (скачиваются: код/мозг/get_models.py)
 .pytest_cache/
 код/мозг/models/
+.tmp/
+graphify-out/memory/
+graphify-out/reflections/
+graphify-out/.graphify_learning.json

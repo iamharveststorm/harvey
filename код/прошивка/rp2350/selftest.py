@@ -7,6 +7,7 @@
 #   GP8 → GP9    шина C, UART на PIO TX → RX (1 Мбит/с; приём — очередь всего 4 байта)
 #   GP16 → GP14, GP28, GP15   «приёмник TSOP»: GP16 шлёт пачки маяка станции (0,6 / 1,2 мс), как выход TSOP38238
 #   датчики I2C (если уже есть) — на GP12 SDA / GP13 SCL, питание 3,3 В
+# Генератор пачек маяка работает на втором ядре RP2350: иначе sleep_us генератора задерживает обработчики IRQ приёмника.
 # Без перемычки проверка честно скажет «нет»: так видно, что не так с выводом.
 
 import json
@@ -66,15 +67,39 @@ def emulate_tsop(pin, cycles, sleep_us=sleep_us):
             sleep_us(off)
 
 
-def beacon_loopback(beacon, pin, sleep_us=sleep_us, cycles=30):
-    """Пачки с «приёмника» на проводе: каждый вход маяка должен насчитать cycles пачек левого и правого светодиода."""
+def wait_thread(done, timeout_ms=2000, clock_ms=None, wait_ms=sleep_ms):
+    """Дождаться второго ядра, оставляя основному возможность обрабатывать IRQ."""
+    if clock_ms is None:
+        from compat import ticks_ms
+        clock_ms = ticks_ms
+    started = clock_ms()
+    while not done[0] and ticks_diff(clock_ms(), started) < timeout_ms:
+        wait_ms(1)
+    return done[0]
+
+
+def beacon_loopback(beacon, pin, sleep_us=sleep_us, cycles=30, start_thread=None, ticks_ms=None, sleep_ms=sleep_ms):
+    """Пачки с «приёмника»; start_thread запускает генератор на втором ядре, чтобы не задерживать IRQ."""
     beacon.take()
-    emulate_tsop(pin, cycles, sleep_us)
+    finished = True
+    if start_thread is None:
+        emulate_tsop(pin, cycles, sleep_us)
+    else:
+        done = [False]
+
+        def generate():
+            try:
+                emulate_tsop(pin, cycles, sleep_us)
+            finally:
+                done[0] = True
+
+        start_thread(generate, ())
+        finished = wait_thread(done, clock_ms=ticks_ms, wait_ms=sleep_ms)
     counts = [list(c) for c in beacon.take()]
     names = ("left", "center", "right")
     silent = [n for n, c in zip(names, counts) if c == [0, 0]]
-    ok = all(abs(c[0] - cycles) <= 2 and abs(c[1] - cycles) <= 2 for c in counts)
-    return {"ok": ok, "counts": counts, "expect": cycles, "silent": silent}
+    ok = finished and all(abs(c[0] - cycles) <= 2 and abs(c[1] - cycles) <= 2 for c in counts)
+    return {"ok": ok, "finished": finished, "counts": counts, "expect": cycles, "silent": silent}
 
 
 def i2c_scan(i2c):
@@ -123,6 +148,7 @@ def loop_time(n=200, ticks_us=ticks_us):
 
 def run():
     """Все проверки на плате (только MicroPython)."""
+    import _thread
     import rp2  # noqa: F401 — проверка, что это RP2350, а не ПК
     from machine import I2C, UART, Pin
 
@@ -136,7 +162,8 @@ def run():
     emit("pio_bytes", uart_loopback(pio))
     emit("pio_burst", pio_burst(pio))
     out = Pin(TSOP_OUT, Pin.OUT, value=1)
-    emit("beacon", beacon_loopback(Beacon(*(Pin(p, Pin.IN, Pin.PULL_UP) for p in (pins.IR_LEFT, pins.IR_CENTER, pins.IR_RIGHT))), out))
+    receivers = Beacon(*(Pin(p, Pin.IN, Pin.PULL_UP) for p in (pins.IR_LEFT, pins.IR_CENTER, pins.IR_RIGHT)))
+    emit("beacon", beacon_loopback(receivers, out, start_thread=_thread.start_new_thread))
     i2c = I2C(pins.I2C_ID, sda=Pin(pins.SDA), scl=Pin(pins.SCL), freq=pins.I2C_HZ)
     emit("i2c", i2c_scan(i2c))
     try:

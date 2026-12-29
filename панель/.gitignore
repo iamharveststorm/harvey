@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.backups/
+.auth-token
+.coverage
+.coverage.lcov
+.metrics/
+target/

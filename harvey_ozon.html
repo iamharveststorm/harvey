@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#005bff">
+  <title>Харви — закупка на Ozon</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --blue: #005bff;
+      --blue-dark: #0047c6;
+      --ink: #172033;
+      --muted: #667085;
+      --surface: #ffffff;
+      --background: #f2f5f9;
+      --border: #e3e8ef;
+      --warning: #fff4e5;
+      --warning-ink: #8a4b00;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.45;
+    }
+
+    .wrap {
+      width: min(920px, 100%);
+      margin: 0 auto;
+      padding: 20px 14px 36px;
+    }
+
+    header {
+      margin-bottom: 18px;
+      padding: 24px 20px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #005bff, #6236d9);
+      color: white;
+      box-shadow: 0 10px 28px rgba(0, 59, 158, .18);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(25px, 6vw, 36px);
+      line-height: 1.15;
+    }
+
+    header p { margin: 0; opacity: .92; }
+
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .summary span {
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .16);
+      font-weight: 650;
+    }
+
+    .instruction {
+      margin: 0 2px 14px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .shopping-list {
+      display: grid;
+      gap: 12px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .product {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      padding: 17px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: 0 3px 12px rgba(23, 32, 51, .04);
+    }
+
+    .product h2 {
+      margin: 0 0 7px;
+      font-size: 17px;
+      line-height: 1.3;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .qty { color: var(--ink); font-weight: 700; }
+    .price { color: var(--ink); font-weight: 650; }
+
+    .note {
+      margin: 9px 0 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--warning);
+      color: var(--warning-ink);
+      font-size: 13px;
+    }
+
+    .buy {
+      display: inline-flex;
+      min-width: 158px;
+      min-height: 50px;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 17px;
+      border-radius: 13px;
+      background: var(--blue);
+      color: white;
+      font-weight: 750;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .buy:active { background: var(--blue-dark); }
+    .buy:focus-visible { outline: 3px solid #7db1ff; outline-offset: 3px; }
+
+    footer {
+      margin: 20px 4px 0;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 620px) {
+      .wrap { padding: 12px 10px 26px; }
+      header { padding: 21px 17px; border-radius: 18px; }
+      .product { grid-template-columns: 1fr; gap: 13px; padding: 16px; }
+      .buy { width: 100%; min-height: 54px; font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Харви — закупка на Ozon</h1>
+      <p>Нажмите кнопку у товара, затем проверьте выбранное количество в корзине.</p>
+      <div class="summary">
+        <span>15 позиций</span>
+        <span>Ориентировочно 14 464 ₽</span>
+      </div>
+    </header>
+
+    <p class="instruction">Страница работает без интернета; для перехода к товарам интернет нужен. Цены и наличие могут измениться.</p>
+
+    <ol class="shopping-list">
+      <li class="product">
+        <div>
+          <h2>SanDisk Ultra microSD 32 ГБ A1</h2>
+          <div class="meta"><span class="qty">1 шт.</span><span class="price">1 525 ₽</span></div>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/2190068827/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Макетные платы Raspberry Pi Zero, 40-pin</h2>
+          <div class="meta"><span class="qty">1 набор</span><span class="price">1 429 ₽</span></div>
+          <p class="note">На фото разъём 2×20. Точные габариты в карточке не указаны.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/5521794621/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Raspberry Pi Camera Module 3 Wide, IMX708</h2>
+          <div class="meta"><span class="qty">1 шт.</span><span class="price">6 416 ₽</span></div>
+          <p class="note">Выбрать именно Wide, не NoIR.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/2863758743/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Шлейфы камеры 15 ↔ 22 pin</h2>
+          <div class="meta"><span class="qty">1 комплект из 3 шт.</span><span class="price">245 ₽</span></div>
+          <p class="note">В комплекте 8, 16 и 30 см. Для Харви использовать шлейф 8 см.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/2691744229/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Дисплей GC9D01 0,71″, 160×160, SPI</h2>
+          <div class="meta"><span class="qty">2 шт.</span><span class="price">232 ₽/шт. · 464 ₽</span></div>
+          <p class="note">Поставить количество 2 в корзине.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/6166524392/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Микрофон INMP441 MEMS I²S</h2>
+          <div class="meta"><span class="qty">2 шт.</span><span class="price">506 ₽/шт. · 1 012 ₽</span></div>
+          <p class="note">Поставить количество 2 в корзине.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/867467585/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Усилитель MAX98357A I²S</h2>
+          <div class="meta"><span class="qty">1 шт.</span><span class="price">259 ₽</span></div>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/2121919205/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Динамик 20×4,2 мм, 8 Ом, 1 Вт</h2>
+          <div class="meta"><span class="qty">1 комплект из 5 шт.</span><span class="price">162 ₽</span></div>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/4754501055/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Сенсорная кнопка TTP223</h2>
+          <div class="meta"><span class="qty">1 комплект из 5 шт.</span><span class="price">270 ₽</span></div>
+          <p class="note">В вариантах товара выбрать количество 5.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/1407212902/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Датчик расстояния VL53L4CD</h2>
+          <div class="meta"><span class="qty">2 комплекта по 4 шт.</span><span class="price">749 ₽/компл. · 1 498 ₽</span></div>
+          <p class="note">Добавить 2 комплекта: получится 8 датчиков при необходимых 6.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/5270050760/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Гироскоп и акселерометр BMI270</h2>
+          <div class="meta"><span class="qty">1 шт.</span><span class="price">342 ₽</span></div>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/6263165256/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Измеритель тока INA226 R010</h2>
+          <div class="meta"><span class="qty">1 шт.</span><span class="price">307 ₽</span></div>
+          <p class="note">Нужен именно шунт R010 (10 мОм), не R100.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/3609356136/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>ИК-приёмник TSOP38238, 38 кГц</h2>
+          <div class="meta"><span class="qty">1 комплект из 4 шт.</span><span class="price">216 ₽</span></div>
+          <p class="note">Рассчитываем на 4 шт. по названию лота.</p>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/4608758277/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Резистор 100 кОм, 0,25 Вт</h2>
+          <div class="meta"><span class="qty">1 комплект из 10 шт.</span><span class="price">89 ₽</span></div>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/1005868323/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+
+      <li class="product">
+        <div>
+          <h2>Резистор 2,2 кОм, 0,25 Вт</h2>
+          <div class="meta"><span class="qty">1 комплект из 10 шт.</span><span class="price">230 ₽</span></div>
+        </div>
+        <a class="buy" href="https://www.ozon.ru/product/1714997322/" rel="noopener noreferrer">Открыть Ozon</a>
+      </li>
+    </ol>
+
+    <footer>Ссылки ведут на конкретные карточки Ozon. Перед оплатой сверьте модель и количество.</footer>
+  </main>
+</body>
+</html>

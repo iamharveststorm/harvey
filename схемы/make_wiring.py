@@ -398,6 +398,48 @@ def beacon():
     return d
 
 
+# ------------------------------------------------------------------ стенд первого запуска (FE-URT-2)
+def bench_sheet():
+    """Рабочее место первого запуска STS3032: БП → FE-URT-2 → переходник → привод + ПК по USB.
+    Числа — код/стенд привода/README.md (режим «Компакт мини»): 6,0 В, предел 3 А, только чтение."""
+    c, w, x = {}, {}, []
+    c["PSU"] = {"type": "Лабораторный БП 30 В 10 А",
+                "subtype": "RDD-3010S или аналог · провода «банан — крокодил»",
+                "pinlabels": ["+ (красный банан)", "− (чёрный банан)"],
+                "notes": "Выставить 6,0 В и предел тока 3 А и выключить.<br/>Включать — последним, после сверки всех соединений."}
+    c["URT"] = {"type": "FE-URT-2 — адаптер шины Feetech",
+                "subtype": "USB-C · чип WCH CH343 → COM6 · шина 1 Мбод",
+                "pinlabels": ["V1 (клеммник +)", "G (клеммник −)",
+                              "TTL: GND", "TTL: +6 В (V1)", "TTL: S (DATA)", "USB-C"],
+                "notes": "Нижний ряд «G V1 S» — TTL-шина, сюда привод.<br/>Верхний RS485-ряд и клеммник V2 не используются.<br/>"
+                         "Диапазон V1: предварительно 4,8–25 В (как FE-URT-1) — проверить на стенде.<br/>"
+                         "Сборка Pico + Waveshare (сигнальная часть) к этому запуску не подключается."}
+    c["ADP"] = {"type": "Плата-переходник (из коробки привода)",
+                "subtype": "1,25 мм ↔ 5264",
+                "pinlabels": ["5264: GND", "5264: +6 В", "5264: DATA", "1,25: GND", "1,25: +6 В", "1,25: DATA"],
+                "notes": "Кабель привода — в мелкие разъёмы 1,25 мм;<br/>к плате — разъём 5264."}
+    c["SERVO"] = dict(SERVO, type="STS3032-C036 — стенд",
+                      subtype="ID 1 · качалка снята, вал свободен",
+                      pinlabels=["GND", "+6 В", "DATA"])
+    c["PC"] = {"type": "Ноутбук", "subtype": "Windows · драйвер CH343SER",
+               "pinlabels": ["USB → COM6"],
+               "notes": "Первый запуск — только чтение: PING → MODEL → STATE.<br/>Никаких WRITE, смены ID и движения."}
+    w["W1"] = {"wirecount": 2, "gauge": "18 AWG", "length": 0.5, "colors": ["RD", "BK"],
+               "type": "банан → крокодил", "notes": "«+» БП → V1, «−» БП → G"}
+    w["W2"] = {"wirecount": 3, "gauge": "22 AWG", "length": 0.15, "colors": ["BK", "RD", "WH"],
+               "type": "5264 3-pin (кабель из коробки привода)", "notes": "чёрный GND · красный +6 В · белый DATA"}
+    w["W3"] = {"wirecount": 3, "gauge": "26 AWG", "length": 0.15, "colors": ["BK", "RD", "WH"],
+               "type": "1,25 мм 3-pin (кабель привода)", "notes": "ток покоя 0,02 А"}
+    w["W4"] = {"wirecount": 1, "gauge": "24 AWG", "length": 1.0, "colors": ["WH"],
+               "type": "USB-C — USB-A", "notes": "питание шины с этого кабеля не идёт"}
+    x.append([{"PSU": [1, 2]}, {"W1": [1, 2]}, {"URT": [1, 2]}])
+    x.append([{"URT": [3, 4, 5]}, {"W2": [1, 2, 3]}, {"ADP": [1, 2, 3]}])
+    x.append([{"ADP": [4, 5, 6]}, {"W3": [1, 2, 3]}, {"SERVO": [1, 2, 3]}])
+    x.append([{"PC": [1]}, {"W4": [1]}, {"URT": [6]}])
+    return {"metadata": {"title": "Харви — стенд первого запуска: БП + FE-URT-2 + STS3032 (только чтение)"},
+            "options": OPT, "connectors": c, "cables": w, "connections": x}
+
+
 def render(name, data):
     path = os.path.join(HERE, name + ".yml")
     with open(path, "w", encoding="utf-8") as f:
@@ -414,6 +456,7 @@ if __name__ == "__main__":
     render("mini_bus", bus_sheet())
     render("mini_pi", pi_sheet())
     render("mini_sensors", rp_sheet())
+    render("bench_first_run", bench_sheet())
     d = bus_buffer()
     d.save(os.path.join(HERE, "bus_buffer.svg"))
     d.save(os.path.join(HERE, "bus_buffer.png"), dpi=150)
