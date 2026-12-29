@@ -96,10 +96,10 @@
     "semantic_hash": "6a30d96b97c5e7a383cefbcd8850ee81"
   },
   "\u043c\u043e\u0434\u0435\u043b\u0438/\u0441\u0442\u0435\u043d\u0434 \u043a\u0438\u0441\u0442\u0438/harvey_hand_parts.py": {
-    "mtime": 1791998318.3606596,
-    "seen": 1792248248.3116066,
-    "ast_hash": "003ed59440922073b12f0706c93af810",
-    "semantic_hash": "003ed59440922073b12f0706c93af810"
+    "mtime": 1798053203.4879322,
+    "seen": 1798571288.5098531,
+    "ast_hash": "390f264a7e8835dc5d3cb093cc7ec9bd",
+    "semantic_hash": ""
   },
   "\u043c\u043e\u0434\u0435\u043b\u0438/\u0441\u0442\u0435\u043d\u0434 \u043d\u043e\u0433\u0438/assembly_check.py": {
     "mtime": 1792012943.8265946,
@@ -114,15 +114,15 @@
     "semantic_hash": "dce7fc2b0e05e48b9a58fbc11a03080c"
   },
   "CLAUDE.md": {
-    "mtime": 1793903034.1348064,
-    "seen": 1793903415.8611717,
-    "ast_hash": "ceda744e06f6ce3665d2d58241ab065a",
+    "mtime": 1797267050.1204462,
+    "seen": 1798571288.5101485,
+    "ast_hash": "9ec0a29cb1efa7fe880bfb4c88bc8608",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1792931871.881314,
-    "seen": 1793632815.1492672,
-    "ast_hash": "ccbacd16cc65fb00c0853cf9f48c3958",
+    "mtime": 1797267052.1676147,
+    "seen": 1798571288.51016,
+    "ast_hash": "3bc2e272b7c18e0cccee4a63953b5b6a",
     "semantic_hash": ""
   },
   "graphify-out/converted/FE-URT-1 \u2014 \u0430\u0434\u0430\u043f\u0442\u0435\u0440 \u0448\u0438\u043d\u044b_f41d10c7.md": {
@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "\u0437\u0430\u043c\u0435\u0442\u043a\u0438/\u0416\u0443\u0440\u043d\u0430\u043b \u0440\u0435\u0448\u0435\u043d\u0438\u0439.md": {
-    "mtime": 1793903034.1348064,
-    "seen": 1793903415.861204,
-    "ast_hash": "ee95a37ec5b803409f458fb24ebff759",
+    "mtime": 1798216290.2988484,
+    "seen": 1798571288.510487,
+    "ast_hash": "47890ee74a584dfbe653f2ad7e2dee9e",
     "semantic_hash": ""
   },
   "\u0437\u0430\u043c\u0435\u0442\u043a\u0438/\u041a\u043e\u043c\u043f\u043b\u0435\u043a\u0442\u0430\u0446\u0438\u044f \u0438 \u0431\u044e\u0434\u0436\u0435\u0442 v0.2.md": {
@@ -162,10 +162,10 @@
     "semantic_hash": "baebc089b7fbd4aa90917ea6c1f08fa7"
   },
   "\u0437\u0430\u043c\u0435\u0442\u043a\u0438/\u041f\u0438\u0442\u0430\u043d\u0438\u0435 \u0438 \u043f\u0440\u043e\u0432\u043e\u0434\u043a\u0430.md": {
-    "mtime": 1792014259.4943843,
-    "seen": 1792248248.311637,
-    "ast_hash": "8b23d24ae9ce8b26871270d796ec31ef",
-    "semantic_hash": "8b23d24ae9ce8b26871270d796ec31ef"
+    "mtime": 1798216254.3496277,
+    "seen": 1798571288.5105429,
+    "ast_hash": "bdee32b3c4f72c36a6a9ad932900c523",
+    "semantic_hash": ""
   },
   "\u0437\u0430\u043c\u0435\u0442\u043a\u0438/\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0441\u043e\u0432\u043c\u0435\u0441\u0442\u0438\u043c\u043e\u0441\u0442\u0438 \u0438 \u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0438.md": {
     "mtime": 1792036525.7064612,
@@ -276,10 +276,10 @@
     "semantic_hash": "15f4804c4b49675b765d6e52d8332e65"
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/pico/bus_test.py": {
-    "mtime": 1792244903.593993,
-    "seen": 1792248248.3115191,
-    "ast_hash": "552a3ddcd630e0e97d7de58d99e3069c",
-    "semantic_hash": "552a3ddcd630e0e97d7de58d99e3069c"
+    "mtime": 1795538974.8820212,
+    "seen": 1798571288.5081012,
+    "ast_hash": "d7d7a2448819628fe48becbc5ed2a52e",
+    "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/pico/pc_check.py": {
     "mtime": 1792244932.2952507,
@@ -288,10 +288,10 @@
     "semantic_hash": "05b3feb5936d5313b36a6412e9f23354"
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/pico/sts_bus.py": {
-    "mtime": 1792244931.7544596,
-    "seen": 1792248248.311528,
-    "ast_hash": "add52742f2f8e16dabc9eff475c8a9e4",
-    "semantic_hash": "add52742f2f8e16dabc9eff475c8a9e4"
+    "mtime": 1795538936.2857974,
+    "seen": 1798571288.508133,
+    "ast_hash": "7cc08715d30a011efa2357ec1f00f453",
+    "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u0441\u0438\u043c\u0443\u043b\u044f\u0446\u0438\u044f/\u043c\u0438\u043d\u0438/harvey_mini.py": {
     "mtime": 1793777596.1505156,
@@ -498,22 +498,22 @@
     "semantic_hash": ""
   },
   "\u0437\u0430\u043c\u0435\u0442\u043a\u0438/\u041a\u043e\u043c\u043f\u043b\u0435\u043a\u0442\u0430\u0446\u0438\u044f \u043c\u0438\u043d\u0438.md": {
-    "mtime": 1793795226.1188984,
-    "seen": 1793795518.50675,
-    "ast_hash": "0ad9c823ad3b9865f468913db4c096a9",
+    "mtime": 1798234924.278867,
+    "seen": 1798571288.5105205,
+    "ast_hash": "e24cffa8e06adea90d26248df8b2a923",
     "semantic_hash": ""
   },
   "\u0437\u0430\u043c\u0435\u0442\u043a\u0438/\u0427\u0435\u043a-\u043b\u0438\u0441\u0442 \u0441\u0442\u0435\u043d\u0434\u0430 \u043c\u0438\u043d\u0438.md": {
-    "mtime": 1792931871.881314,
-    "seen": 1793632815.1492975,
-    "ast_hash": "1481937d305c4301b8f86d2a38cf9728",
+    "mtime": 1798213830.0014606,
+    "seen": 1798571288.5105786,
+    "ast_hash": "dc44661f0392660788d3f11c7f276a4c",
     "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/pico/README.md": {
-    "mtime": 1792245729.4351032,
-    "seen": 1792248248.3116443,
-    "ast_hash": "64a32b78ae55429958a9f75c556641f3",
-    "semantic_hash": "64a32b78ae55429958a9f75c556641f3"
+    "mtime": 1795538936.2760382,
+    "seen": 1798571288.5106678,
+    "ast_hash": "c76c5a7d2bdef0bee3cd13e1f1a4e791",
+    "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/\u041f\u0440\u043e\u0448\u0438\u0432\u043a\u0430.md": {
     "mtime": 1792245027.4649353,
@@ -780,98 +780,98 @@
     "semantic_hash": "4ec708fe5593a8da7da7a3cdfdab38c6"
   },
   "\u0441\u0445\u0435\u043c\u044b/make_wiring.py": {
-    "mtime": 1793685222.580546,
-    "seen": 1793685749.4937282,
-    "ast_hash": "f6bc4a1c4743f6acd5b09d05ca90bf05",
+    "mtime": 1797408745.8304186,
+    "seen": 1798571288.5100927,
+    "ast_hash": "01c52adbfa9a08f796ca30fadcaff304",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/README.md": {
-    "mtime": 1793685282.4236863,
-    "seen": 1793685749.4941385,
-    "ast_hash": "d83d902614478bfb3316d97ed6b8daf3",
+    "mtime": 1798216239.7098947,
+    "seen": 1798571288.5109534,
+    "ast_hash": "9cb8b5c52dfd6f54af80bcb22f9c820d",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_bus.yml": {
-    "mtime": 1793644671.805882,
-    "seen": 1793646041.7044816,
+    "mtime": 1797408834.392707,
+    "seen": 1798571288.5110884,
     "ast_hash": "de9becfd7a6936221d935541f6ed3078",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_power.yml": {
-    "mtime": 1793644668.0615635,
-    "seen": 1793646041.7044854,
+    "mtime": 1797408813.5049708,
+    "seen": 1798571288.5111125,
     "ast_hash": "5aeb35224a5f46af7a0261de75f09acb",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/bus_buffer.png": {
-    "mtime": 1793644678.7836583,
-    "seen": 1793646041.7046175,
+    "mtime": 1797408917.0847545,
+    "seen": 1798571288.5123925,
     "ast_hash": "c8417d3ca32d72cad2241439809e46e8",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/bus_buffer.svg": {
-    "mtime": 1793644678.5231483,
-    "seen": 1793646041.704619,
-    "ast_hash": "561b4f1926c5ddea916f5c337d32d8a1",
+    "mtime": 1797408915.3715622,
+    "seen": 1798571288.5124018,
+    "ast_hash": "cdc9e8a9df73a281cca76a676ce6c93b",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_bus.png": {
-    "mtime": 1793644673.2082038,
-    "seen": 1793646041.7046206,
+    "mtime": 1797408847.742553,
+    "seen": 1798571288.5124128,
     "ast_hash": "a6f59983145c9568bfe83092dacb0525",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_bus.svg": {
-    "mtime": 1793644673.3573241,
-    "seen": 1793646041.7046223,
+    "mtime": 1797408852.5017765,
+    "seen": 1798571288.5124235,
     "ast_hash": "2b3813e00db5d60dff73010873af66c9",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_power.png": {
-    "mtime": 1793644671.598085,
-    "seen": 1793646041.7046268,
+    "mtime": 1797408829.435663,
+    "seen": 1798571288.5124555,
     "ast_hash": "d19cbc61e92e9b364cb71a96fbdf5cf7",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_power.svg": {
-    "mtime": 1793644671.7409768,
-    "seen": 1793646041.7046282,
+    "mtime": 1797408834.0672474,
+    "seen": 1798571288.512465,
     "ast_hash": "c3fc4c8893552f5570897deb126161ee",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_pi.yml": {
-    "mtime": 1793644673.4098847,
-    "seen": 1793646041.7044835,
+    "mtime": 1797408852.767289,
+    "seen": 1798571288.5111008,
     "ast_hash": "b5efd2547cd285d677cc7d0bc4d59423",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_sensors.yml": {
-    "mtime": 1793685127.9846697,
-    "seen": 1793685749.4941702,
+    "mtime": 1797408871.4967992,
+    "seen": 1798571288.5111241,
     "ast_hash": "0c08b3e49de7d401cbf4f2f0b062a3e0",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_pi.png": {
-    "mtime": 1793644674.7605588,
-    "seen": 1793646041.7046237,
+    "mtime": 1797408866.5234723,
+    "seen": 1798571288.512434,
     "ast_hash": "7f644be96de50cd4dfba6eae514b2ecf",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_pi.svg": {
-    "mtime": 1793644674.8837533,
-    "seen": 1793646041.7046251,
+    "mtime": 1797408871.2324474,
+    "seen": 1798571288.512445,
     "ast_hash": "6135206703f17d2f9f1759cf2e6a05ee",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_sensors.png": {
-    "mtime": 1793685130.0137753,
-    "seen": 1793685749.4947796,
+    "mtime": 1797408883.4075778,
+    "seen": 1798571288.5124753,
     "ast_hash": "ddb8af0d95e8700e04cb09d42ef1c41c",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/mini_sensors.svg": {
-    "mtime": 1793685130.1283612,
-    "seen": 1793685749.494785,
+    "mtime": 1797408886.8613434,
+    "seen": 1798571288.5124853,
     "ast_hash": "1a38a96bade0cb86a1fdac6ddfdb3876",
     "semantic_hash": ""
   },
@@ -1170,14 +1170,14 @@
     "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/rp2350/README.md": {
-    "mtime": 1793795121.3961673,
-    "seen": 1793795518.506879,
-    "ast_hash": "1df3021f9c84dd0a18450f48f7148939",
+    "mtime": 1795537443.30028,
+    "seen": 1798571288.5106933,
+    "ast_hash": "18b826b3c633f8d6c936be1bc25506a2",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/station.yml": {
-    "mtime": 1793685130.1742334,
-    "seen": 1793685749.4941792,
+    "mtime": 1797408917.1134229,
+    "seen": 1798571288.5111346,
     "ast_hash": "5e8a96a5b3bac02a961d5b365ec30c59",
     "semantic_hash": ""
   },
@@ -1374,26 +1374,26 @@
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/beacon.png": {
-    "mtime": 1793685224.3893628,
-    "seen": 1793685749.4947207,
+    "mtime": 1797408935.6082537,
+    "seen": 1798571288.5123498,
     "ast_hash": "c5ad46cd218af3fd8cd7fc0e1dd7fe8e",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/beacon.svg": {
-    "mtime": 1793685224.1242986,
-    "seen": 1793685749.4947264,
-    "ast_hash": "31083cb73175a62d0a89248299044194",
+    "mtime": 1797408933.9975796,
+    "seen": 1798571288.5123613,
+    "ast_hash": "08137115cb6933fcc3c6d6f3fc1a0c5d",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/station.png": {
-    "mtime": 1793685130.7412896,
-    "seen": 1793685749.4947917,
+    "mtime": 1797408928.6303017,
+    "seen": 1798571288.5125144,
     "ast_hash": "1e0753fb53c25ce809729411cd93f64a",
     "semantic_hash": ""
   },
   "\u0441\u0445\u0435\u043c\u044b/station.svg": {
-    "mtime": 1793685130.8309348,
-    "seen": 1793685749.4947956,
+    "mtime": 1797408932.3443155,
+    "seen": 1798571288.512524,
     "ast_hash": "a56385db4da9cb91dcdc7ba36b66c213",
     "semantic_hash": ""
   },
@@ -1560,9 +1560,9 @@
     "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/rp2350/selftest.py": {
-    "mtime": 1793782949.004874,
-    "seen": 1793795518.5055227,
-    "ast_hash": "8f940a52e132db0ed446d1c0e9886b73",
+    "mtime": 1795537343.3452635,
+    "seen": 1798571288.5082955,
+    "ast_hash": "b8b07f807b2b2d8a5e35b085ea52e67e",
     "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/rp2350/tests/test_bench_pc.py": {
@@ -1572,9 +1572,9 @@
     "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/rp2350/tests/test_selftest.py": {
-    "mtime": 1793782911.225653,
-    "seen": 1793795518.5056224,
-    "ast_hash": "b6e684613f16fd060573a1406e30fb85",
+    "mtime": 1795537074.9119968,
+    "seen": 1798571288.5083935,
+    "ast_hash": "e4d5353e7544384ce9cfb414b6b86bd3",
     "semantic_hash": ""
   },
   "\u043a\u043e\u0434/\u043c\u043e\u0437\u0433/harvey_brain/__init__.py": {
@@ -1899,6 +1899,378 @@
     "mtime": 1793902818.3017712,
     "seen": 1793903415.8609703,
     "ast_hash": "9a8ee7e7c5bc93b967427464a9ce4355",
+    "semantic_hash": ""
+  },
+  "\u043c\u043e\u0434\u0435\u043b\u0438/\u043c\u0438\u043d\u0438/fit_gauges.py": {
+    "mtime": 1797787532.0354254,
+    "seen": 1798571288.509737,
+    "ast_hash": "00120fb6b0f46e984bf424d69841334d",
+    "semantic_hash": ""
+  },
+  "\u043f\u0430\u043d\u0435\u043b\u044c/app.js": {
+    "mtime": 1796390204.1900973,
+    "seen": 1798571288.5099778,
+    "ast_hash": "dcf27ba73c27aa5e8722410fe264233c",
+    "semantic_hash": ""
+  },
+  "\u043f\u0430\u043d\u0435\u043b\u044c/app.py": {
+    "mtime": 1796390158.8230734,
+    "seen": 1798571288.5099914,
+    "ast_hash": "f8cdd8d54822f601da32fcc52c19ccfe",
+    "semantic_hash": ""
+  },
+  "\u043f\u0430\u043d\u0435\u043b\u044c/tests/test_app.py": {
+    "mtime": 1796394990.432647,
+    "seen": 1798571288.510003,
+    "ast_hash": "56dce929a41f082d8bfb9efb11ee5a58",
+    "semantic_hash": ""
+  },
+  "\u043f\u0430\u043d\u0435\u043b\u044c/tests/test_boundaries.py": {
+    "mtime": 1796387636.1440773,
+    "seen": 1798571288.5100157,
+    "ast_hash": "abbc3dd3864b8970bb691ee9b0bebf04",
+    "semantic_hash": ""
+  },
+  "\u043f\u0430\u043d\u0435\u043b\u044c/tests/test_rework2.py": {
+    "mtime": 1796541198.286994,
+    "seen": 1798571288.510027,
+    "ast_hash": "d11326c2e1b00785d9764bfbd4dde3bf",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/make_bench_guide.py": {
+    "mtime": 1797547057.721699,
+    "seen": 1798571288.510037,
+    "ast_hash": "931c6e3f8cf0cad8215749ba15b20c50",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/make_gauge_anim.py": {
+    "mtime": 1797787803.3806586,
+    "seen": 1798571288.5100486,
+    "ast_hash": "cdca1e9e2a8c5f178baa439a183a6c68",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/make_measure_anim.py": {
+    "mtime": 1797601871.5905566,
+    "seen": 1798571288.5100586,
+    "ast_hash": "87a6bde35d44b7d0a3ac7acf2ffa3134",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/make_servo_guide.py": {
+    "mtime": 1796461248.1969776,
+    "seen": 1798571288.51007,
+    "ast_hash": "7c31a44abe693c060b1821f38c2379f5",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/make_servo_mount_anim.py": {
+    "mtime": 1798213891.5133328,
+    "seen": 1798571288.510081,
+    "ast_hash": "b207a4769c61176eec6be2cfd743c1d8",
+    "semantic_hash": ""
+  },
+  ".kimi-code/skills/ub-mode/SKILL.md": {
+    "mtime": 1793972633.122887,
+    "seen": 1798571288.5101051,
+    "ast_hash": "02fbdf3d00c79f493e005c7ed1a71296",
+    "semantic_hash": ""
+  },
+  ".kimi-code/skills/ub-mode/SOURCE.txt": {
+    "mtime": 1793972633.2508307,
+    "seen": 1798571288.5101156,
+    "ast_hash": "652d83984e1c7c509b645b23f222587a",
+    "semantic_hash": ""
+  },
+  "2026-11-12.md": {
+    "mtime": 1794468236.013651,
+    "seen": 1798571288.5101259,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1798571098.9036357,
+    "seen": 1798571288.5101368,
+    "ast_hash": "91a1ea6584bb29e932cea507e56332f8",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/bench_results_20261218_0158_7bc935e4.md": {
+    "mtime": 1798571177.2954288,
+    "seen": 1798571288.5103576,
+    "ast_hash": "ab2231f95452609714c9cd78d7e55229",
+    "semantic_hash": ""
+  },
+  "graphify-out/memory/query_20261106_185801_1870e147_pico_2_h_selftest_\u0431\u0435\u0437_\u043f\u0440\u0438\u0432\u043e\u0434\u043e\u0432__\u043a\u0430\u043a\u0438\u0435_\u0444\u0430\u0439\u043b\u044b__\u043f\u0435\u0440\u0435\u043c.md": {
+    "mtime": 1793991481.8889546,
+    "seen": 1798571288.5103703,
+    "ast_hash": "55cb26947a7181302544f0029b84ca4e",
+    "semantic_hash": ""
+  },
+  "graphify-out/memory/query_20261202_172439_c1422b61_\u043a\u043e\u043c\u043f\u0430\u043a\u0442_\u043c\u0438\u043d\u0438__\u043f\u043e\u043b\u043d\u044b\u0439_\u0441\u043f\u0438\u0441\u043e\u043a_\u043a\u043e\u043c\u043f\u043e\u043d\u0435\u043d\u0442\u043e\u0432__\u044d\u0442\u0430\u043f_1__\u044d.md": {
+    "mtime": 1796232279.3839428,
+    "seen": 1798571288.51038,
+    "ast_hash": "eafe3a712b8c44328673135dd1aa7c3d",
+    "semantic_hash": ""
+  },
+  "graphify-out/memory/query_20261222_181118_08b525ec_\u043c\u043e\u0436\u043d\u043e_\u043b\u0438_\u0432\u0437\u044f\u0442\u044c_\u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\u044b\u0435_\u0440\u0430\u0437\u043c\u0435\u0440\u044b_\u0445\u0430\u0440\u0432\u0438_\u0437\u0430_\u043e\u0441\u043d\u043e\u0432\u0443.md": {
+    "mtime": 1797963078.5003996,
+    "seen": 1798571288.510391,
+    "ast_hash": "991d113e9caf0b567dfd50a96b238a54",
+    "semantic_hash": ""
+  },
+  "harvey_ozon.html": {
+    "mtime": 1796303592.6536753,
+    "seen": 1798571288.510401,
+    "ast_hash": "f84ac22b16739398630b3c49c5fcde15",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/Waveshare Bus Servo Adapter (A) \u2014 \u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u0435.md": {
+    "mtime": 1795538936.2640378,
+    "seen": 1798571288.5104365,
+    "ast_hash": "a0ea8c7a6f5520e6fbbe66ad5798e713",
+    "semantic_hash": ""
+  },
+  "\u043a\u043e\u0434/\u043f\u0440\u043e\u0448\u0438\u0432\u043a\u0430/rp2350/\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 Pico 2 H.md": {
+    "mtime": 1795537382.4365368,
+    "seen": 1798571288.5107038,
+    "ast_hash": "2160fe8d7e9e9f819b1f0ad0a6c62dbd",
+    "semantic_hash": ""
+  },
+  "\u043c\u043e\u0434\u0435\u043b\u0438/\u043f\u0435\u0447\u0430\u0442\u044c/\u043d\u043e\u0433\u0430 \u043d\u0430 \u0441\u0442\u0435\u043d\u0434/\u041a\u0430\u043a \u043f\u0435\u0447\u0430\u0442\u0430\u0442\u044c.md": {
+    "mtime": 1798054481.1153436,
+    "seen": 1798571288.5108714,
+    "ast_hash": "fb3da3413bd9df4574c2fb85fb075a05",
+    "semantic_hash": ""
+  },
+  "\u043f\u0430\u043d\u0435\u043b\u044c/index.html": {
+    "mtime": 1796371708.3333132,
+    "seen": 1798571288.5109413,
+    "ast_hash": "a006481ca6bb328718baabec48332597",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/bench_first_run.yml": {
+    "mtime": 1797408887.0759118,
+    "seen": 1798571288.5109634,
+    "ast_hash": "c6ba0a0b082c9a169f75824ad2075c28",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041f\u0435\u0440\u0432\u044b\u0439 \u043f\u0440\u0438\u0432\u043e\u0434 \u2014 Pico 2 H + Waveshare + STS3032 \u2014 v2.pdf": {
+    "mtime": 1795550631.6751368,
+    "seen": 1798571288.511371,
+    "ast_hash": "00fad26521071634f1c7dd41570dedfd",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041f\u0435\u0440\u0432\u044b\u0439 \u043f\u0440\u0438\u0432\u043e\u0434 \u2014 Pico 2 H + Waveshare + STS3032 \u2014 v3.pdf": {
+    "mtime": 1796461267.933551,
+    "seen": 1798571288.5113814,
+    "ast_hash": "73d7a73a4d2a0dd29902a5c84d19db3e",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041f\u0435\u0440\u0432\u044b\u0439 \u043f\u0440\u0438\u0432\u043e\u0434 \u2014 Pico 2 H + Waveshare + STS3032.pdf": {
+    "mtime": 1795539647.1807108,
+    "seen": 1798571288.511392,
+    "ast_hash": "af3c776a17acf123b9c6675085c88f80",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u0421\u0442\u0435\u043d\u0434 \u043f\u0435\u0440\u0432\u043e\u0433\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430 \u2014 \u0411\u041f + FE-URT-2 + STS3032.pdf": {
+    "mtime": 1797547103.6221235,
+    "seen": 1798571288.5114012,
+    "ast_hash": "3cf52b137f14828ef22cb77f86af0268",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/STS3032 \u2014 \u0440\u0430\u0437\u043c\u0435\u0440\u044b.png": {
+    "mtime": 1795558956.7516775,
+    "seen": 1798571288.5114348,
+    "ast_hash": "98de72ca9c0097ebd44dc66daef02949",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/chain_connected.jpg": {
+    "mtime": 1797415484.2881184,
+    "seen": 1798571288.511446,
+    "ast_hash": "609234a80ae1967043209a0fc0e168aa",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/chain_servo.jpg": {
+    "mtime": 1797415484.3031168,
+    "seen": 1798571288.511457,
+    "ast_hash": "f39a7840e526cbb7d071fc0f2d26001d",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/feurt2_board.jpg": {
+    "mtime": 1797409002.4878266,
+    "seen": 1798571288.5114672,
+    "ast_hash": "2e2c488fe068480995097fc2523ab96d",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/feurt2_closeup.jpg": {
+    "mtime": 1797409002.8895395,
+    "seen": 1798571288.5114775,
+    "ast_hash": "13a4f014b9b208284cb1b4c7600e3d66",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/feurt2_terminal.jpg": {
+    "mtime": 1797409003.278919,
+    "seen": 1798571288.5114877,
+    "ast_hash": "88b828292b6bc2b906557bffb232c44b",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/gauge-horn_top.png": {
+    "mtime": 1797788034.2966974,
+    "seen": 1798571288.5114968,
+    "ast_hash": "f1f81e63d0033dbc15c0cad4f02b61ec",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/gauge-shaft_from_end.png": {
+    "mtime": 1797788141.9537852,
+    "seen": 1798571288.5115063,
+    "ast_hash": "66846ebf0776f61b4b63385c7b334ba2",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/lab_psu.jpg": {
+    "mtime": 1797411363.715711,
+    "seen": 1798571288.5115159,
+    "ast_hash": "0a2551a16b5ff76aea418c1de5cabc63",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/lab_psu_panel.jpg": {
+    "mtime": 1797411469.8396547,
+    "seen": 1798571288.5115259,
+    "ast_hash": "f7fd8c716c42f7a0c49651347aa4b185",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/measure-horn_top.png": {
+    "mtime": 1797601955.1423402,
+    "seen": 1798571288.5115356,
+    "ast_hash": "fb8239bcf9d67c0eef69bb89c0ef1c2a",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/measure-shaft_from_end.png": {
+    "mtime": 1797602007.1358597,
+    "seen": 1798571288.5115464,
+    "ast_hash": "2bb2e0d7b592bf2f6c0cb5724776db22",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/mount-horn_disk.png": {
+    "mtime": 1798214033.845103,
+    "seen": 1798571288.5115569,
+    "ast_hash": "7337ccb0542a9c4ef52514a3872ae5e6",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/mount-servo_bracket.png": {
+    "mtime": 1798213980.6262963,
+    "seen": 1798571288.5115674,
+    "ast_hash": "051f8426ab8d06af32b024535c92bcfc",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/pico2h_back.jpg": {
+    "mtime": 1796460054.7051086,
+    "seen": 1798571288.511577,
+    "ast_hash": "433b77e8277e1125aa1a36240d390d05",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/sts3032_kit.jpg": {
+    "mtime": 1796460054.7956202,
+    "seen": 1798571288.511586,
+    "ast_hash": "10b5656b9e6adb14b1985262d9663537",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/waveshare_board.jpg": {
+    "mtime": 1796460054.7511072,
+    "seen": 1798571288.5115955,
+    "ast_hash": "f1d50905abd3bf3ec35785ad07f70735",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/waveshare/adapter-board.jpg": {
+    "mtime": 1795550310.2595835,
+    "seen": 1798571288.5116043,
+    "ast_hash": "d6ee621a43c9f774173dcb3236386b60",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/waveshare/uart-jumper-a.jpg": {
+    "mtime": 1795550312.4853675,
+    "seen": 1798571288.5116143,
+    "ast_hash": "bef2eb444c3da1fd9f768d7136d83835",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041f\u0435\u0440\u0432\u044b\u0439 \u043f\u0440\u0438\u0432\u043e\u0434 \u2014 \u043f\u0440\u0435\u0432\u044c\u044e v2.png": {
+    "mtime": 1795550631.9866648,
+    "seen": 1798571288.5116248,
+    "ast_hash": "be759e35d631b549f227130df0aa5274",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041f\u0435\u0440\u0432\u044b\u0439 \u043f\u0440\u0438\u0432\u043e\u0434 \u2014 \u043f\u0440\u0435\u0432\u044c\u044e v3.png": {
+    "mtime": 1796461269.6111639,
+    "seen": 1798571288.5116353,
+    "ast_hash": "ec448a0b79ab5baa72b6b5a4a39f42cd",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u041f\u0435\u0440\u0432\u044b\u0439 \u043f\u0440\u0438\u0432\u043e\u0434 \u2014 \u043f\u0440\u0435\u0432\u044c\u044e.png": {
+    "mtime": 1795539647.4450727,
+    "seen": 1798571288.5116448,
+    "ast_hash": "354dbfda4c503fa8a5f8a23e3fee08db",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/\u0421\u0442\u0435\u043d\u0434 \u043f\u0435\u0440\u0432\u043e\u0433\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430 \u2014 \u043f\u0440\u0435\u0432\u044c\u044e.png": {
+    "mtime": 1797547117.9132357,
+    "seen": 1798571288.5116541,
+    "ast_hash": "36bdfb3b7818c67f5b14e26c1781a570",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/bench_first_run.png": {
+    "mtime": 1797408896.2245092,
+    "seen": 1798571288.5123713,
+    "ast_hash": "c53bf57fcacb916de596b02bae6422db",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/bench_first_run.svg": {
+    "mtime": 1797408899.5424705,
+    "seen": 1798571288.5123823,
+    "ast_hash": "4d52df4801d976be719351604fb092b3",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/pico_selftest.png": {
+    "mtime": 1793992051.940789,
+    "seen": 1798571288.512494,
+    "ast_hash": "5b632bb1da909f41054df1046434dc2f",
+    "semantic_hash": ""
+  },
+  "\u0441\u0445\u0435\u043c\u044b/pico_selftest.svg": {
+    "mtime": 1793992052.0913012,
+    "seen": 1798571288.512504,
+    "ast_hash": "065881db4bcda08a8642ce762f903471",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/gauge-horn_top.mp4": {
+    "mtime": 1797788032.9356894,
+    "seen": 1798571288.512534,
+    "ast_hash": "ca4c347c0c825ded589b53e39ff8045a",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/gauge-shaft_from_end.mp4": {
+    "mtime": 1797788140.6234179,
+    "seen": 1798571288.5125444,
+    "ast_hash": "9bd496b2ae8d0f75fa73bd9d35dd92a0",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/measure-horn_top.mp4": {
+    "mtime": 1797601954.089064,
+    "seen": 1798571288.5125537,
+    "ast_hash": "384ff557d5ded69ea4e85c689b362dee",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/measure-shaft_from_end.mp4": {
+    "mtime": 1797602006.4318023,
+    "seen": 1798571288.5125632,
+    "ast_hash": "06e966a4c3d8981f7917b0627fb975a3",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/mount-horn_disk.mp4": {
+    "mtime": 1798214033.628575,
+    "seen": 1798571288.5125725,
+    "ast_hash": "07c15691f324f6c462267f8550e0a4fd",
+    "semantic_hash": ""
+  },
+  "\u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u044b/images/bench/mount-servo_bracket.mp4": {
+    "mtime": 1798213979.7482383,
+    "seen": 1798571288.5125813,
+    "ast_hash": "716659d56ee1d86bfdc263b0276864c2",
     "semantic_hash": ""
   }
 }
