@@ -55,12 +55,12 @@ def walk(cmd, sec, dt=0.02, gait=None):
     return gait, [gait.step(cmd, dt) for _ in range(round(sec / dt))]
 
 
-def test_tripods_take_turns_and_lift_the_foot_15_mm():
+def test_tripods_take_turns_and_lift_the_foot_12_mm():
     _, frames = walk({"v": (60, 0, 0)}, 1.5)
     up = {n: [fk(n, legs(a, n))[2] - H0 > 2.0 for a in frames] for n in GEO.mounts}
     a, b = g.TRIPOD_A, [n for n in GEO.mounts if n not in g.TRIPOD_A]
     assert not any(up[x][i] and up[y][i] for x in a for y in b for i in range(len(frames)))
-    assert max(fk(n, legs(f, n))[2] - H0 for f in frames for n in GEO.mounts) == pytest.approx(15.0, abs=1.5)
+    assert max(fk(n, legs(f, n))[2] - H0 for f in frames for n in GEO.mounts) == pytest.approx(12.0, abs=1.5)
 
 
 def test_speed_ramps_up_with_limited_acceleration():

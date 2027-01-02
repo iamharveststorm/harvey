@@ -19,10 +19,10 @@
 python export_robot.py
 ```
 
-Потом в Blender (пути с кириллицей — через переменную):
+Потом из папки `модели/рендер` в Blender (путь к проекту берётся из текущей папки):
 
 ```bash
-set HARVEY_RENDER_DIR=C:\Users\user\OneDrive\Документы\Harvey\модели\рендер
+set HARVEY_RENDER_DIR=%CD%
 "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --python render_desk.py
 ```
 

@@ -38,6 +38,7 @@ OVERSHOOT_S = 0.45                                        # башенку ви�
 TABLE_HOLD_S = 0.6                                        # «снова стол» — не меньше 0,6 с: у края площадки луч дрожит от шага
 LIE_WAIT_S, RETRY_BACK_S = 3.0, 5.0                       # повтор: отойти на 20 см — чтобы снова увидеть площадку
 CHARGE_A = -0.05                                          # ток заряда (как spine.CHARGE_A)
+FLAT_LIE_S = 2.0                                          # опуститься на 13 мм при 20 мм/с — 0,65 с, с запасом
 
 
 class Behavior:
@@ -48,9 +49,12 @@ class Behavior:
         self.retries = 0
         self.heading, self.t_last, self.dt = 0.0, now, 0.0
         self.on_axis = False                                # на оси станции — осталось повернуться к ней и идти
+        self.flat = False                                   # сел по батарее: просьбы не выполняются до зарядки
 
     # ---------- управление ----------
     def request(self, goal: str, now: float, **data) -> None:
+        if self.flat:
+            return
         self.goal = "idle" if goal == "turn" else goal       # поворот — разовое действие: после края возвращаемся в покой
         self.retries = 0
         self.on_axis = False
@@ -76,10 +80,19 @@ class Behavior:
         self.t_last = now
         self._interrupts(tel, events, now)
         v, pose = STATES[self.state](self, tel, events, vision or {}, now)
+        if pose == "relax":
+            return {"v": v, "pose": "lie", "state": self.state, "relax": True}
         return {"v": v, "pose": pose, "state": self.state}
 
     def _interrupts(self, tel: dict, events: list[str], now: float) -> None:
-        if "lifted" in events and self.state != "lifted":
+        if "docked" in events:
+            self.flat = False
+        if "bat_critical" in events and not self.flat:      # батарея на нуле: лечь и отпустить приводы, пока не зарядят
+            self.flat = True
+            self._go("flat", now)
+        elif self.flat:
+            return
+        elif ("lifted" in events or tel.get("halted")) and self.state != "lifted":   # halted — RP2350 решил, что упал или лежит на боку
             self._go("lifted", now)
         elif "edge" in events and self.state not in ("lifted", "edge"):
             self._go("edge", now, clear=None)
@@ -160,7 +173,7 @@ class Behavior:
 
     def _lifted(self, tel, events, vision, now):
         far = tel.get("far") or [1] * 6
-        if any(far):
+        if any(far) or tel.get("halted"):                   # halted — RP2350 ещё не разрешил приводы после падения
             self.data["down"] = None
             return STILL, "stand"
         down = self.data.get("down") or now
@@ -368,6 +381,14 @@ class Behavior:
             return STILL, "stand"
         return (-APPROACH_SPEED, 0, 0), "stand"
 
+    def _flat(self, tel, events, vision, now):
+        """Батарея на нуле: лечь (FLAT_LIE_S на опускание), потом отпустить приводы. Выход — только через зарядку."""
+        if not self.flat:
+            self.goal = "idle"
+            self._go("idle", now)
+            return STILL, "lie"
+        return STILL, "lie" if now - self.t0 < FLAT_LIE_S else "relax"
+
     def _docked(self, tel, events, vision, now):
         return STILL, "lie"
 
@@ -396,5 +417,5 @@ STATES = {"idle": Behavior._idle, "look": Behavior._look, "turn": Behavior._turn
           "edge": Behavior._edge, "lifted": Behavior._lifted, "home_search": Behavior._home_search,
           "home_face": Behavior._home_face, "home_axis": Behavior._home_axis, "home_center": Behavior._home_center, "home_approach": Behavior._home_approach, "home_back": Behavior._home_back,
           "home_lie": Behavior._home_lie, "home_retry": Behavior._home_retry, "docked": Behavior._docked,
-          "home_lost": Behavior._stopped, "home_failed": Behavior._stopped}
+          "flat": Behavior._flat, "home_lost": Behavior._stopped, "home_failed": Behavior._stopped}
 CENTER_STEPS = {"edge": Behavior._center_edge, "sweep": Behavior._center_sweep, "back": Behavior._center_back}

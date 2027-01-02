@@ -181,8 +181,9 @@ def base():
             m -= cyl(10, P32["m2"] / 2, x, y, zf)
             m -= cyl(1.6 + 0.01, P32["m2_head"] / 2, x, y, zf + 3 - 0.8 + 0.005)
     r0, r1 = C["ring"]
-    ring = cyl(-H1 - 0.3 - (zf + 3), r1, 0, 0, (zf + 3 + (-H1 - 0.3)) / 2) - cyl(10, r0, 0, 0, zf + 3)
-    m += ring
+    h = HT - 3.0 - 0.3                                           # высота опорного кольца; у C036 диск поворота и так
+    if h > 0:                                                    # в 0,2 мм над пластиной — опирается на неё саму
+        m += cyl(h, r1, 0, 0, zf + 3 + h / 2) - cyl(10, r0, 0, 0, zf + 3)
     for hx, hy in C["base_holes"]:
         for sy in (1, -1):
             m -= cyl(10, L15["m3"] / 2, hx, sy * hy, zf)              # к панцирю: M3 во вставки панциря
@@ -304,7 +305,7 @@ def jaw():
         z, x = P32["horn_pcd"] / 2 * math.cos(a), -P32["horn_pcd"] / 2 * math.sin(a)
         m -= cyl(10, P32["m2"] / 2, xs + x, 0, z, "y")
         m -= cyl(1.2, P32["m2_head"] / 2, xs + x, -half + 0.6 - 0.005, z, "y")
-    m -= cyl(10, 2.3, xs, 0, 0, "y")
+    m -= cyl(10, HP.SCREW_R, xs, 0, 0, "y") + place(HP.hub_pocket().translate([0, 0, HT]), J5_COLS, (xs, G_S, 0))
     g = boxr(piv + 2, piv + C["finger"] - 1, -half + 0.6, half - 0.6, ub, ub + 0.5)
     m -= HP.rot_y(g, C["bend"], piv, contact)
     return m

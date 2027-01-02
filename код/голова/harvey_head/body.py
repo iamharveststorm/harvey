@@ -10,6 +10,7 @@ from . import servos
 
 HZ = 50
 CAL_AFTER_S = 1.5
+RELAX_EVERY_S = 1.0
 
 
 class Body:
@@ -22,6 +23,7 @@ class Body:
         self.t_last = now
         self.t_first_tel: float | None = None
         self.calibrated = False
+        self.t_relax = -1e9
 
     def on_spine(self, msg: dict, now: float) -> None:
         if msg.get("t") == "tel":
@@ -42,7 +44,13 @@ class Body:
         seen = self.vision(now) if self.vision else {}
         cmd = self.behavior.update(self.tel, self.events, seen, now)
         self.events = []
-        self.spine.send(servos.message(self.gait.step(cmd, min(dt, 2 * self.period)), self.gait.velocity(), self.cal))
+        angles = self.gait.step(cmd, min(dt, 2 * self.period))
+        if cmd.get("relax"):                                # поведение просит отпустить приводы: цели суставов не шлём
+            if now - self.t_relax >= RELAX_EVERY_S:
+                self.spine.send({"t": "relax"})
+                self.t_relax = now
+            return cmd
+        self.spine.send(servos.message(angles, self.gait.velocity(), self.cal))
         if not self.calibrated and now - self.t_first_tel >= CAL_AFTER_S:
             self.spine.send({"t": "cal"})
             self.calibrated = True

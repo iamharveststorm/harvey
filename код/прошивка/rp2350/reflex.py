@@ -41,10 +41,24 @@ def lifted(far):
     return all(far)
 
 
-def battery_level(volts, low_v, critical_v):
+class BatteryMean:
+    """Среднее напряжение за последние n замеров; пока их меньше или батареи нет — 0 (уровень «unknown»)."""
+    def __init__(self, n):
+        self.n, self.samples = n, []
+
+    def add(self, volts):
+        if volts <= 0.5:
+            self.samples = []
+            return 0.0
+        self.samples = (self.samples + [volts])[-self.n:]
+        return sum(self.samples) / self.n if len(self.samples) == self.n else 0.0
+
+
+def battery_level(volts, low_v, critical_v, hold_below=0.0):
+    """hold_below — робот уже сел: остаёмся в «critical», пока напряжение ниже этого порога."""
     if volts <= 0.5:                                    # нет INA226 или батареи — не решаем ничего
         return "unknown"
-    if volts < critical_v:
+    if volts < max(critical_v, hold_below):
         return "critical"
     if volts < low_v:
         return "low"

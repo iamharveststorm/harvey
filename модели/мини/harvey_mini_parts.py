@@ -28,7 +28,7 @@ S = HP.P                                   # размеры STS3032
 box, boxr, cyl, place = HP.box, HP.boxr, HP.cyl, HP.place
 SB, SD, ST = S["body_L"], S["body_D"], S["body_T"]       # 23 × 27,5 × 12
 X0, X1 = HP.X0, HP.X1                                    # корпус по x в системе привода: −17,3 … 5,7
-HT = S["horn_top"]                                       # 4,8 — качалка над торцом
+HT = S["horn_top"]                                       # 3,2 — наружная грань диска качалки над торцом
 HD = HT + 4.0                                            # диск на качалке: от торца привода до верха диска
 HALF = SD / 2                                            # привод по оси вала симметрично: торцы в ±13,75
 
@@ -36,9 +36,9 @@ HALF = SD / 2                                            # привод по о�
 G = dict(
     cox=27.0, fem=30.0, tib=48.0, foot_r=5.0,
     a1=40.0, fore=30.0, tipx=24.0,
-    mounts={"RF": (42.0, -38.0, -52.0), "RM": (0.0, -44.0, -90.0), "RB": (-42.0, -38.0, -135.0),
-            "LF": (42.0, 38.0, 52.0), "LM": (0.0, 44.0, 90.0), "LB": (-42.0, 38.0, 135.0)},
-    arm_s={"L": (57.0, 32.0, 38.5), "R": (57.0, -32.0, 38.5)},   # ось подъёма над крышкой: кронштейн плеча крутится над ней
+    mounts={"RF": (36.0, -40.0, -52.0), "RM": (0.0, -44.0, -90.0), "RB": (-42.0, -38.0, -135.0),
+            "LF": (36.0, 40.0, 52.0), "LM": (0.0, 44.0, 90.0), "LB": (-42.0, 38.0, 135.0)},
+    arm_s={"L": (57.0, 32.0, 39.5), "R": (57.0, -32.0, 39.5)},   # ось подъёма над крышкой
     eye={"L": (12.0, 30.0, 31.0), "R": (12.0, -30.0, 31.0)},     # приводы глаз лежат на крышке
     body=(-50.0, 64.0, -44.0, 44.0, -15.0, 24.0),         # корпус: x, y, z (от осей бедра); крышка 20…24
     disp_d=24.0, disp_t=4.5, stalk=26.0,                  # дисплей 0,71″ круглый: модуль Ø24 × 4,5 мм   ИЗМЕРИТЬ
@@ -88,10 +88,80 @@ def disk_on_horn(cols, t, side=+1, r=8.0, th=4.0):
     """Диск на качалку (рабочую side=+1 или опорную −1) — к нему крепится следующее звено."""
     d = HP.horn_disk(th, r)
     if side > 0:
-        d = d.translate([0, 0, HALF + HT + 0.2])
+        d = d.translate([0, 0, HALF + HT])
     else:
-        d = d.mirror([0, 0, 1]).translate([0, 0, -HALF - HT - 0.2])
+        d = d.mirror([0, 0, 1]).translate([0, 0, -HALF - HT])
     return place(d, cols, t)
+
+
+HORN_T = 4.4        # деталь на качалке: M2 × 6 входит в диск на 1,6 мм и не достаёт до корпуса 1,6 мм
+HEAD_H = 2.5        # место над ступицей под головку винта качалки; высота головки НЕ ИЗМЕРЕНА
+HORN_SEAT = 2.4     # пластик под утопленной головкой: M2 × 4 входит в диск на те же 1,6 мм
+FIT = 0.25          # зазор посадки на сторону
+PAD_D = HP.RIB_GAP - 0.05     # опорные полоски пластины до рёбер: 0,05 выбираются при затяжке
+DRIVER = 40.0       # свободный путь отвёртки над головкой
+HORN_XY = tuple((S["horn_pcd"] / 2 * math.cos(math.radians(90 * k)), S["horn_pcd"] / 2 * math.sin(math.radians(90 * k))) for k in range(4))
+RIB_XY = tuple((x, y) for x in S["holes_x"][:2] for y in (S["holes_y"], -S["holes_y"]))
+
+
+def slab(pts, z0, z1, ch=0.6):
+    """Плоская деталь по скруглённому контуру: выпуклая оболочка кругов (x, y, r), фаска ch по обеим кромкам."""
+    out = []
+    for x, y, r in pts:
+        out += [cyl(z1 - z0 - 2 * ch, r, x, y, (z0 + z1) / 2), cyl(z1 - z0, r - ch, x, y, (z0 + z1) / 2)]
+    return Manifold.batch_hull(out)
+
+
+def slab_y(pts, y0, y1, ch=0.6):
+    """То же в плоскости xz: круги (x, z, r), толщина от y0 до y1."""
+    return slab(pts, -y1, -y0, ch).rotate([90, 0, 0])
+
+
+def horn_cut(cols, t, th=HORN_T):
+    """Вырезы детали на рабочей качалке — вычитать последними, после всех объединений: ступица Ø7, винт качалки,
+    4 × M2 на Ø10 и место под головки и отвёртку."""
+    z = HALF + HT
+    m = cyl(HP.HUB_H + 0.3 + 1, HP.HUB_R + 0.2, 0, 0, z + (HP.HUB_H + 0.3 - 1) / 2) + cyl(30, 3.0, 0, 0, z + 15)
+    for x, y in HORN_XY:
+        m += cyl(th + 2, S["m2"] / 2, x, y, z + th / 2) + cyl(DRIVER, S["m2_head"] / 2, x, y, z + th + DRIVER / 2)
+    return place(m, cols, t)
+
+
+def rib_strips(cols, t):
+    """Две полоски пластины опорного торца до рёбер: винты M2 × 8 стягивают пластину с ребром без пустоты."""
+    m = boxr(X0, X0 + 16.0, 6.0 + FIT, HP.RIB_Y, -HALF - 0.01, -HALF + PAD_D)
+    return place(m + m.mirror([0, 1, 0]), cols, t)
+
+
+def rear_cut(cols, t, th=None):
+    """Вырезы пластины на опорном торце — вычитать последними: диск и ступица, 4 × M2, головки и отвёртка."""
+    th = th or G["plate"]
+    m = cyl(40, S["horn_D"] / 2 + 0.6, 0, 0, -HALF - 20 + PAD_D + 0.1)
+    for x, y in RIB_XY:
+        m += cyl(th + PAD_D + 2, S["m2"] / 2, x, y, -HALF + (PAD_D - th) / 2) + cyl(DRIVER, S["m2_head"] / 2, x, y, -HALF - th - DRIVER / 2)
+    return place(m, cols, t)
+
+
+def front_strips(cols, t):
+    """То же со стороны рабочей качалки: полоски до ближних к ней рёбер."""
+    m = boxr(X0, X0 + 16.0, 6.0 + FIT, HP.RIB_Y, HALF - PAD_D, HALF + 0.01)
+    return place(m + m.mirror([0, 1, 0]), cols, t)
+
+
+def front_cut(cols, t, seat):
+    """Вырезы детали на рабочем торце: диск качалки, 4 × M2 в ближние рёбра, головки на seat мм от середины привода."""
+    m = cyl(40, S["horn_D"] / 2 + 0.6, 0, 0, HALF + 20 - PAD_D - 0.1)
+    for x, y in RIB_XY:
+        m += cyl(20, S["m2"] / 2, x, y, HALF) + cyl(DRIVER, S["m2_head"] / 2, x, y, seat + DRIVER / 2)
+    return place(m, cols, t)
+
+
+def horn_sunk(cols, t):
+    """Добавка к horn_cut: головки утоплены на 2 мм — винт M2 × 4, сверху полка гладкая."""
+    m = Manifold()
+    for x, y in HORN_XY:
+        m += cyl(HORN_T - HORN_SEAT + 1, S["m2_head"] / 2, x, y, HALF + HT + HORN_SEAT + (HORN_T - HORN_SEAT + 1) / 2)
+    return place(m, cols, t)
 
 
 def hull(*ms):
@@ -120,15 +190,14 @@ def coxa_servo_leg():
 def coxa_bracket():
     """Кронштейн основания: диск на качалке привода поворота (снизу корпуса), полка наружу и стенка на опорном
     торце привода бедра. Печать — полкой на стол."""
-    c = G["cox"]
-    d = disk_on_horn(COLS_ZD, (0, 0, 0), +1, r=8.0)                       # под корпусом: z ∈ [−22,7; −18,7]
-    z0 = -HALF - HT - 0.2 - 4.0; z1 = z0 + 4.0
-    shelf = boxr(-6, c + 8.0, -8, 8, z0, z1)
-    wall = plate_on_face(COLS_YB, (c, 0, 0), -1, ext=(0, 0, 3.0, 2.0))     # стенка на опорном торце (y = −13,75)
-    web = boxr(c - 19.3, c + 8.0, -HALF - G["plate"], -HALF, z0, -6.0)     # стенка от полки до пластины
-    gus = hull(boxr(c - 19.3, c - 15, -HALF - G["plate"], -8, z0, z1), boxr(c - 19.3, c - 15, -9, -8, z0, z1 + 0.1))
-    m = d + shelf + wall + web + gus
-    return m - cyl(30, 2.4, 0, 0, z0)                                       # доступ к винту качалки
+    c = G["cox"]; yf = -HALF; yb = yf - G["plate"]                          # стенка — на опорном торце привода бедра
+    z0 = -HALF - HT - HORN_T; z1 = z0 + HORN_T                               # полка с диском качалки: z ∈ [−21,35; −16,95]
+    shelf = slab([(0, 0, 8), (c - 14.8, yb + 3, 3), (c + 2, yb + 3, 3)], z0, z1)
+    wall = slab_y([(c - 14.8, 8, 3.6), (c, 0, 10.1), (c - 15.4, z0 + 3, 3), (c + 2, z0 + 3, 3)], yb, yf)
+    a, b = c - 15, c + 2                                                     # валик в углу полка — стенка
+    fillet = hull(boxr(a, b, yf - 0.5, yf, z1 - 0.5, z1 + 3), boxr(a, b, yf - 0.5, yf + 3, z1 - 0.5, z1))
+    m = shelf + wall + fillet + rib_strips(COLS_YB, (c, 0, 0))
+    return m - horn_cut(COLS_ZD, (0, 0, 0)) - rear_cut(COLS_YB, (c, 0, 0))
 
 
 @functools.lru_cache(None)
@@ -137,21 +206,23 @@ def femur_servo_coxa():
 
 
 @functools.lru_cache(None)
+def link_plate(f):
+    """Звено между двумя приводами на расстоянии f: рычаг на качалке (+y) и пластина на опорном торце следующего привода."""
+    t = HALF + HT; w = 8.0
+    arm = slab_y([(0, 0, 8), (f - 12.1, 6.2, 4.5), (f - 12.1, -6.2, 4.5)], t, t + HORN_T)      # рычаг: y ∈ [16,95; 21,35]
+    plate = slab_y([(f - 16, 6, 3), (f - 16, -6, 3), (f + 14.8, w, 3.6), (f + 14.8, -w, 3.6)], HALF, HALF + G["plate"])
+    core = slab_y([(f - 15, 5, 3), (f - 15, -5, 3), (f - 12.1, 6, 4), (f - 12.1, -6, 4)], HALF + 0.5, t + 1, 0.1)   # рычаг и пластина — одно тело
+    m = arm + plate + core + rib_strips(COLS_KNEE, (f, 0, 0))
+    return m - horn_cut(COLS_YB, (0, 0, 0)) - rear_cut(COLS_KNEE, (f, 0, 0))
+
+
+@functools.lru_cache(None)
 def femur_link():
     """Бедро (в системе бедра: ось бедра в начале, колено в (fem, 0, 0)): диск на качалке привода бедра (+y),
     пластина к колену и пластина на опорном торце привода колена (вал колена −y, тибия — с −y).
     Печать — плашмя, диском на стол."""
-    f = G["fem"]; t = HALF + HT + 0.2
-    disk = disk_on_horn(COLS_YB, (0, 0, 0), +1, r=8.0)                     # y ∈ [18,7; 22,7]
-    bar = boxr(0, f, t, t + 4.0, -5.5, 5.5)
-    # привод колена: вал −y (рабочая качалка с −y), корпус назад к оси бедра; опорный торец в y = +13,75
-    knee_plate = plate_on_face(COLS_KNEE, (f, 0, 0), -1)                   # y ∈ [13,75; 16,75]
-    bridge = boxr(f - 19.3, f + 8.0, HALF + G["plate"] - 0.01, t + 4.0, -11, 11) - cyl(20, 7.2, f, HALF + 2.4, 0, "y")
-    m = disk + bar + knee_plate + bridge
-    return m - cyl(40, 2.4, 0, t + 2, 0, "y")
-
-
-COLS_KNEE = [(1, 0, 0), (0, 0, 1), (0, -1, 0)]       # вал −y, корпус x ∈ [−17,3; 5,7]
+    return link_plate(G["fem"])
+COLS_KNEE = [(-1, 0, 0), (0, 0, -1), (0, -1, 0)]     # вал −y, корпус развёрнут на 180°: выступы не задевают основание
 
 
 @functools.lru_cache(None)
@@ -163,13 +234,12 @@ def knee_servo_femur():
 def tibia():
     """Голень (в системе голени: ось колена в начале, стопа в (tib − r, 0, 0)): диск на рабочей качалке колена (−y),
     рычаг, уходящий от привода на 20 мм, излом к плоскости ноги, стержень до стопы. Печать — диском на стол."""
-    tb, r = G["tib"], G["foot_r"]; t = HALF + HT + 0.2
-    disk = disk_on_horn(COLS_KNEE, (0, 0, 0), +1, r=8.0)                   # y ∈ [−22,7; −18,7]
-    arm = hull(boxr(0, 2, -t - 4.0, -t, -5, 5), boxr(19, 21, -t - 4.0, -t, -4, 4))
-    dog = hull(boxr(19, 21, -t - 4.0, -t, -4, 4), cyl(4, 3.6, 31, -3.0, 0, "x"))
+    tb, r = G["tib"], G["foot_r"]; t = HALF + HT
+    arm = slab_y([(0, 0, 8), (20, 0, 4.4)], -t - HORN_T, -t)                # y ∈ [−21,35; −16,95]
+    dog = hull(slab_y([(20, 0, 4.4)], -t - HORN_T, -t), cyl(4, 3.6, 31, -3.0, 0, "x"))
     shaft = hull(cyl(2, 3.6, 31, -3.0, 0, "x"), cyl(2, 3.0, tb - r - 2.5, 0, 0, "x"))
-    m = disk + arm + dog + shaft
-    return m - cyl(40, 2.4, 0, -t - 2, 0, "y")
+    m = arm + dog + shaft
+    return m - horn_cut(COLS_KNEE, (0, 0, 0))
 
 
 @functools.lru_cache(None)
@@ -181,10 +251,10 @@ def foot():
 
 # ---------------- клешня ----------------
 # Ось поворота плеча — z (привод в корпусе, вал вверх), ось подъёма — y звена, обе через точку arm_s.
-YAW_FACE_Z = -(6.0 + 1.0 + 4.0 + HT + 0.2)       # рабочий торец привода поворота плеча под осью подъёма: −16
+YAW_FACE_Z = -(HP.RIB_Y + 0.5 + HORN_T + HT)   # рабочий торец привода поворота под осью подъёма: −17,6 (рёбра + 0,5, полка, качалка)
 
 
-COLS_YAW = [(0, 1, 0), (-1, 0, 0), (0, 0, 1)]       # вал вверх, корпус к средней линии (для левой клешни −y)
+COLS_YAW = [(2 ** -0.5, 2 ** -0.5, 0), (-(2 ** -0.5), 2 ** -0.5, 0), (0, 0, 1)]  # вал вверх, корпус на 225°: выступы и клешня свободны
 
 
 @functools.lru_cache(None)
@@ -194,32 +264,26 @@ def yaw_servo_arm():
 
 
 @functools.lru_cache(None)
+@functools.lru_cache(None)
 def yaw_bracket():
-    """Кронштейн плеча: диск на качалке привода поворота, стенка на опорном торце привода подъёма."""
-    d = disk_on_horn(COLS_ZU, (0, 0, YAW_FACE_Z - HALF), +1, r=8.0)        # z ∈ [−11; −7]
-    z0 = YAW_FACE_Z + HT + 0.2; z1 = z0 + 4.0
-    wall = plate_on_face(COLS_YB, (0, 0, 0), -1, ext=(0, 0, 3.0, 2.0))
-    web = boxr(-19.3, 8.0, -HALF - G["plate"], -HALF, z0, -6.0)
-    shelf = boxr(-8, 8, -HALF - G["plate"], 8, z0, z1)
-    return d + wall + web + shelf - cyl(30, 2.4, 0, 0, z0)
-
-
+    """Кронштейн плеча: полка на качалке привода поворота, стенка на опорном торце привода подъёма. Полка на 0,5 мм
+    ниже рёбер привода, винты качалки утоплены: сначала кронштейн на качалку, потом привод. Печать — полкой на стол."""
+    yf = -HALF; yb = yf - G["plate"]; z0 = YAW_FACE_Z + HT; z1 = z0 + HORN_T
+    shelf = slab([(0, 0, 8), (-14.8, yb + 3, 3), (2, yb + 3, 3)], z0, z1)
+    wall = slab_y([(-14.8, 8, 3.6), (0, 0, 10.1), (-14.8, z0 + 3, 3), (2, z0 + 3, 3)], yb, yf)
+    m = shelf + wall + rib_strips(COLS_YB, (0, 0, 0))
+    yaw = (0, 0, YAW_FACE_Z - HALF)
+    return m - horn_cut(COLS_ZU, yaw) - horn_sunk(COLS_ZU, yaw) - rear_cut(COLS_YB, (0, 0, 0))
 @functools.lru_cache(None)
 def lift_servo_arm():
     return servo_at(COLS_YB, (0, 0, 0))
 
 
 @functools.lru_cache(None)
+@functools.lru_cache(None)
 def upper_arm():
-    """Плечо (в системе up): как бедро — диск на качалке подъёма (+y), пластина к локтю, привод локтя валом −y."""
-    a = G["a1"]; t = HALF + HT + 0.2
-    disk = disk_on_horn(COLS_YB, (0, 0, 0), +1, r=8.0)
-    bar = boxr(0, a, t, t + 4.0, -5.0, 5.0)
-    plate = plate_on_face(COLS_KNEE, (a, 0, 0), -1)
-    bridge = boxr(a - 19.3, a + 8.0, HALF + G["plate"] - 0.01, t + 4.0, -11, 11) - cyl(20, 7.2, a, HALF + 2.4, 0, "y")
-    return disk + bar + plate + bridge - cyl(40, 2.4, 0, t + 2, 0, "y")
-
-
+    """Плечо (в системе up): как бедро, но длиной a1 — рычаг на качалке подъёма (+y), пластина на приводе локтя (вал −y)."""
+    return link_plate(G["a1"])
 @functools.lru_cache(None)
 def elbow_servo_up():
     return servo_at(COLS_KNEE, (G["a1"], 0, 0))
@@ -236,35 +300,39 @@ def grip_servo_hand():
 
 
 @functools.lru_cache(None)
+@functools.lru_cache(None)
 def forearm():
-    """Предплечье (в системе fore): диск на качалке локтя (−y), излом к плоскости руки, пластина на опорном
-    (верхнем) торце привода захвата."""
-    f = G["fore"]; t = HALF + HT + 0.2
-    disk = disk_on_horn(COLS_KNEE, (0, 0, 0), +1, r=8.0)                   # y ∈ [−22,7; −18,7]
-    arm = hull(boxr(0, 2, -t - 4.0, -t, -5, 5), boxr(9, 11, -t - 4.0, -t, -5, 5))
-    top = GRIP_Z + SD + 0.2                                                 # верх привода захвата в системе кисти
-    hold = plate_on_face(COLS_ZD, (f + GX, GY, GRIP_Z + HALF), -1)          # пластина на верхнем торце
-    up = hull(boxr(9, 11, -t - 4.0, -t, -5, 5), boxr(f + GX - 19.3, f + GX - 15.3, -t - 4.0, GY - 11, top, top + G["plate"]))
-    return disk + arm + hold + up - cyl(40, 2.4, 0, -t - 2, 0, "y")
-
-
+    """Предплечье (в системе fore): рычаг на качалке локтя (−y) поднимается сбоку от привода захвата к пластине на его
+    опорном (верхнем) торце. Печать — рычагом на стол."""
+    f = G["fore"]; t = HALF + HT; cx = f + GX; top = GRIP_Z + SD                 # верх привода захвата в системе кисти
+    grip = (cx, GY, GRIP_Z + HALF); zc = top + G["plate"]
+    arm = slab_y([(0, 0, 8), (13, 0, 5)], -t - HORN_T, -t) + slab_y([(13, 0, 5), (22, zc - 5, 5), (27, zc - 5, 5)], -t - HORN_T, -t)
+    hold = slab([(20, -t - HORN_T + 3, 3), (29, -t - HORN_T + 3, 3), (cx - 14.8, GY + 8, 3.6), (cx - 5.8, GY + 8, 3.6)], top, zc)
+    rib = hull(boxr(19, 30, -t - 0.5, -t, top - 3, top + 0.5), boxr(19, 30, -t - 0.5, -t + 3, top, top + 0.5))   # валик в углу
+    m = arm + hold + rib + rib_strips(COLS_ZD, grip)
+    return m - horn_cut(COLS_KNEE, (0, 0, 0)) - rear_cut(COLS_ZD, grip)
+@functools.lru_cache(None)
 @functools.lru_cache(None)
 def fixed_jaw(s=1):
-    """Неподвижная губка — на корпусе привода захвата снизу (в системе кисти; s = +1 левая, −1 правая)."""
-    j = boxr(GX - 4, GX + 26, 4.5, 7.5, -4.0, 4.0) + boxr(GX - 4, GX + 2, GY, 7.5, -4.0, GRIP_Z - 0.3)
-    j = j + boxr(GX - 10, GX + 2, GY - 6, 7.5, GRIP_Z - 3.3, GRIP_Z - 0.3) - cyl(20, 7.0, GX, GY, GRIP_Z)
+    """Неподвижная губка (в системе кисти; s = +1 левая, −1 правая): пластина на рабочем торце привода захвата,
+    4 × M2 × 8 снизу в рёбра, палец вперёд. Раньше губка держалась только на касании — винтов не было."""
+    grip = (GX, GY, GRIP_Z + HALF); z1 = GRIP_Z; z0 = z1 - G["plate"]
+    plate = slab([(GX - 14.8, GY + 8, 3.6), (GX - 14.8, GY - 8, 3.6), (GX - 5.8, GY - 8, 3.6), (GX + 4, 5.9, 1.6)], z0, z1)
+    finger = slab_y([(GX + 0.5, -1, 3), (GX + 0.5, z1 - 3, 3), (GX + 4, z1 - 3, 3)], 4.5, 7.5) + slab_y([(GX + 0.5, 0, 4), (GX + 23, 0, 3)], 4.5, 7.5)
+    j = plate + finger + front_strips(COLS_ZD, grip) - front_cut(COLS_ZD, grip, HALF + G["plate"]) - cyl(z1 + 3.9, 8.1, GX, GY, (z1 - 3.9) / 2)
     return j if s > 0 else j.mirror([0, 1, 0])
-
-
+@functools.lru_cache(None)
 @functools.lru_cache(None)
 def moving_jaw(s=1):
     """Подвижная губка (в системе губки: ось — z через начало): диск на качалке захвата, губка вперёд."""
-    d = HP.horn_disk(3.0, 7.5).mirror([0, 0, 1]).translate([0, 0, GRIP_Z - HT - 0.2])   # z ∈ [1,0; 4,0]
-    j = boxr(-3, 27, -1.5 + 0, 1.5, -4.0, 4.0).translate([0, -2.5, 0])
-    m = d + hull(cyl(3.0, 7.0, 0, 0, GRIP_Z - HT - 1.7), boxr(-2, 2, -4.0, -1.0, -4.0, 4.0)) + j
+    d = HP.horn_disk(3.0, 7.5).mirror([0, 0, 1]).translate([0, 0, GRIP_Z - HT])   # z ∈ [2,8; 5,8]
+    j = slab_y([(1, 0, 4), (24, 0, 3)], -4.0, -1.0)
+    m = d + hull(cyl(1.0, 7.0, 0, 0, GRIP_Z - HT - 3.0), slab_y([(1, 0, 4)], -4.0, -1.0)) + j
+    place_ = ((1, 0, 0), (0, -1, 0), (0, 0, -1))
+    for x, y in HORN_XY:                                                          # винты качалки — снизу, сквозь губку
+        m -= cyl(30, S["m2"] / 2, x, y, 0) + cyl(20, S["m2_head"] / 2, x, y, GRIP_Z - HT - 1.8 - 10)
+    m -= place(HP.hub_pocket() + cyl(HP.HUB_H + HEAD_H, HP.SCREW_R, 0, 0, (HP.HUB_H + HEAD_H) / 2), list(place_), (0, 0, GRIP_Z - HT))
     return m if s > 0 else m.mirror([0, 1, 0])
-
-
 def pads(s=1):
     """Накладки TPU на губки (вставляются в паз)."""
     a = boxr(GX + 8, GX + 25, 3.5, 4.5, -3.5, 3.5)
@@ -276,20 +344,23 @@ def pads(s=1):
 def eye_servo_body(s=1):
     """Привод крена глаза в системе глаза: вал +x (рабочая качалка спереди), корпус к оси корпуса (−y для левого)."""
     cols = [(0, 1, 0), (0, 0, 1), (1, 0, 0)]                 # x_s → +y: корпус к средней линии (−y), y_s → z, вал +x
-    return servo_at(cols, (-HALF - HT - 0.2 - 4.0, 0, 0)), cols
+    return servo_at(cols, (-HALF - HT - 4.0, 0, 0)), cols
 
 
 @functools.lru_cache(None)
 def eye_stalk(s=1):
     """Стебелёк: диск на качалке, стойка вверх, держатель дисплея (кольцо с пазом), дисплей смотрит вперёд."""
     _, cols = eye_servo_body(s)
-    t0 = (-HALF - HT - 0.2 - 4.0, 0, 0)
+    t0 = (-HALF - HT - 4.0, 0, 0)
     d = disk_on_horn(cols, t0, +1, r=7.0, th=3.0)                           # x ∈ [−4; −1]
     h = G["stalk"]; R = G["disp_d"] / 2
     post = hull(boxr(-4, -1, -4, 4, -4, 4), boxr(-4, -1, -3, 3, h - 2, h))
     ring = cyl(G["disp_t"] + 2.0, R + 1.6, -4 + (G["disp_t"] + 2.0) / 2, 0, h + R, "x") - cyl(G["disp_t"] + 0.2, R + 0.15, -4 + 1 + (G["disp_t"] + 0.2) / 2, 0, h + R, "x")
     ring -= cyl(3, R - 2.0, -4 + G["disp_t"] + 1.5, 0, h + R, "x")         # окно экрана спереди
-    return d + post + ring
+    horn = HP.hub_pocket() + cyl(20, HP.SCREW_R, 0, 0, 10)                   # после объединения: ступица, винт качалки, 4 × M2
+    for x, y in HORN_XY:
+        horn += cyl(20, S["m2"] / 2, x, y, 0) + cyl(20, S["m2_head"] / 2, x, y, 1.8 + 10)
+    return d + post + ring - place(horn.translate([0, 0, HALF + HT]), cols, t0)
 
 
 @functools.lru_cache(None)
@@ -373,7 +444,7 @@ def ir_axis(sg):
 
 
 BELLY_Y = (16.0, -16.0)          # середины контактных пластин на дне
-LID_SCREWS = ((-46.0, 0.0), (-20.0, 40.5), (-20.0, -40.5), (49.0, 0.0))   # винты крышки M2 во вставки ванны — там, где нет приводов
+LID_SCREWS = ((-46.5, 0.0), (-20.5, 40.5), (-20.5, -40.5), (60.0, 15.5), (60.0, -15.5))   # винты крышки M2 во вставки ванны — там, где нет приводов
 DOCK_H = 4.0                     # высота площадки станции
 POGO_TOP = 11.0                  # верх подпружиненных контактов в свободном состоянии (ход 1,5 мм)
 REST_DROP = 13.0                 # на станции Харви опускает корпус на 13 мм: кронштейны ног ещё в 2 мм над столом
@@ -440,80 +511,145 @@ def dock_cover():
 
 @functools.lru_cache(None)
 def leg_stand():
-    """Стенд одной ноги для первых тестов: гнездо привода поворота (как в корпусе) на высоте стойки,
-    основание позади — нога свободно ходит вперёд ±30° и упирается стопой в стол. Крепится к столу 2 струбцинами
-    или 2 шурупами. Печать — основанием на стол, поддержки под гнездо."""
-    zj = G["tib"] - G["fem"] * math.sin(math.radians(20))
-    sock = boxr(X0 - 2.2, 0.0, -ST / 2 - 2.2, ST / 2 + 2.2, -HALF - 1.0, HALF + 0.5)   # спереди открыто — как стенка корпуса по оси
-    m = place(sock, COLS_ZD, (0, 0, zj))
-    for y in (S["holes_y"], -S["holes_y"]):           # винты M2 снизу в рабочий торец привода (через дно гнезда)
-        for x in S["holes_x"][:2]:
-            m -= cyl(6, S["m2"] / 2, x, y, zj - HALF - 0.5)
-    m += boxr(X0 - 2.2, -12.0, -ST / 2 - 2.2, ST / 2 + 2.2, 0, zj)            # колонна под гнездом (позади оси)
-    m += boxr(-70, -12.0, -35, 35, 0, 4)                                        # основание
-    m += Manifold.batch_hull([boxr(-30, -12.0, -3, 3, 4, 4.01), boxr(X0 - 2.2, -12.0, -3, 3, zj - 10, zj - 9.99)])   # косынка
-    m -= servo_at(COLS_ZD, (0, 0, zj))
+    """Стенд одной ноги: привод поворота висит на крышке гнезда за опорные рёбра — 4 винта M2 × 8 сверху, путь отвёртки
+    открыт. Колонна под задней частью привода, спереди и снизу у качалки пусто: кронштейн поворачивается ±30°.
+    Привод вдвигается горизонтально со стороны ноги; окно под опорный диск открыто вперёд. Основание — 2 шурупа или
+    струбцины. Печать — основанием на стол, поддержки под крышку гнезда."""
+    zj = stand_zj(); face = zj - HALF; roof = zj + HALF
+    xb, xc, xr = X0 - FIT - 3.0, -10.5, -2.5              # спинка, край колонны и щёк, край крышки
+    yi, yo = HP.RIB_Y + FIT, HP.RIB_Y + FIT + 2.5
+    r = yo - 3.0
+    m = slab([(xb + 3, r, 3), (xb + 3, -r, 3), (xc + 6, r, 3), (xc + 6, -r, 3)], 0, roof + 3.0) ^ boxr(xb, xc, -yo, yo, 0, 99)   # колонна
+    m += slab([(xb + 3, r, 3), (xb + 3, -r, 3), (xr - 3, r, 3), (xr - 3, -r, 3)], roof, roof + 3.0)         # крышка 3 мм
+    lid = slab([(xb + 3, r, 3), (xb + 3, -r, 3), (xr - 3, r, 3), (xr - 3, -r, 3)], 0, 99)
+    for y0 in (10.4, -yo):                                                   # рёбра крышки сходят на нет к краю
+        m += hull(boxr(xb + 3, xb + 7, y0 + 0.01, y0 + yo - 10.41, roof + 2, roof + 6.5), boxr(xr - 4, xr - 3, y0 + 0.01, y0 + yo - 10.41, roof + 2, roof + 3.0)) ^ lid
+    m -= boxr(X0 - FIT, xc + 1, -yi, yi, face - 0.4, roof)                    # гнездо, 0,4 под приводом — чтобы вдвигался
+    for sg in (1, -1):                                                       # полоски до рёбер привода
+        m += boxr(X0 - FIT - 0.01, xr, min(sg * (6.0 + FIT), sg * HP.RIB_Y), max(sg * (6.0 + FIT), sg * HP.RIB_Y), roof - PAD_D, roof + 0.01)
+    m += slab([(-62, 27, 8), (-62, -27, 8), (xc - 8, 27, 8), (xc - 8, -27, 8)], 0, 4)                       # основание
+    m += Manifold.batch_hull([boxr(-45, xb + 1, -2.5, 2.5, 3.9, 4), boxr(xb, xb + 1, -2.5, 2.5, roof - 6, roof - 5)])   # косынка
+    m -= rear_cut(COLS_ZD, (0, 0, zj)) + boxr(0, 30, -S["horn_D"] / 2 - 0.6, S["horn_D"] / 2 + 0.6, roof - 0.01, roof + 30)
+    m -= boxr(-S["horn_D"] / 2 - 0.6, 0, -S["horn_D"] / 2 - 0.6, S["horn_D"] / 2 + 0.6, roof - 0.01, roof + 30)
     for x, y in ((-60, 25), (-60, -25)):
         m -= cyl(10, 2.3, x, y, 2)                                              # шурупы в доску
     return m
 
 
+def stand_zj():
+    """Высота осей бедра над столом в стойке."""
+    return G["tib"] - G["fem"] * math.sin(math.radians(20))
+
+
+LID_SEAT = G["body"][5] - 2.2 - (YAW_FACE_Z - HALF + G["arm_s"]["L"][2])     # опора утопленных головок в крышке, от середины привода плеча
+EYE_FEET = ((-32.0, 16.5), (-32.0, 25.5))
+THIN = 9.0          # сечение стенки, мм²: меньше — ломкий обрезок
+FLOOR_SEAT = 2.2    # головки M2 × 6 утоплены в дно: кронштейн ноги проходит под ним
+CRADLE_Z = 4.0      # верх ложемента привода ноги: ниже разъёмов (они на z 5,2…8,5)
+WIN_Y = 15.0        # вырез стенки до верха: штекер торчит до 10 мм от середины привода, дальше изгиб провода
+CABLE_LID = {"claw": (39.0, 15.0), "eye": (20.0, 15.0)}     # проходы проводов в крышке (левые; правые — зеркально)
+
+
+def leg_drop():
+    """Место, которое привод ноги проходит при установке сверху (в системе ноги), с зазором посадки."""
+    a, b = X0 - FIT, X1 + FIT
+    m = boxr(a, b, -6.0 - FIT, 6.0 + FIT, -HALF, 40) + boxr(a, b, -HP.RIB_Y - FIT, HP.RIB_Y + FIT, -HALF + PAD_D, 40)
+    return m + cyl(60, S["horn_D"] / 2 + 0.6, 0, 0, 0)
+
+
+def yaw_drop():
+    """То же для привода плеча, который висит под крышкой и опускается в ванну вместе с ней."""
+    z = YAW_FACE_Z + G["arm_s"]["L"][2] - HALF
+    m = boxr(X0 - 0.8, X1 + 0.8, -HP.RIB_Y - 0.8, HP.RIB_Y + 0.8, -HALF - 0.8, 40) + cyl(60, S["horn_D"] / 2 + 0.8, 0, 0, 30 - HALF - 5.4)
+    m = place(m, COLS_YAW, (0, 0, z)); x, y, _ = G["arm_s"]["L"]
+    return m.translate([x, y, 0]) + m.mirror([0, 1, 0]).translate([x, -y, 0])
+
+
+def body_slab(z0, z1, inset=0.0, r=8.0, ch=0.6):
+    x0, x1, y0, y1, _, _ = G["body"]; d = r
+    return slab([(x, y, r - inset) for x in (x0 + d, x1 - d) for y in (y0 + d, y1 - d)], z0, z1, ch)
+
+
 @functools.lru_cache(None)
 def chassis():
-    """Корпус-ванна: дно, стенки, гнёзда шести приводов ног, двух плеч и двух глаз, стойки под платы,
-    контакты зарядки снизу. Печать — дном на стол. Сверху — крышка (lid)."""
-    x0, x1, y0, y1, z0, z1 = G["body"]; w = G["wall"]
-    outer = boxr(x0, x1, y0, y1, z0, z1 - 4.0)
-    m = outer - boxr(x0 + w, x1 - w, y0 + w, y1 - w, z0 + w, z1)
-    # гнёзда приводов: обхват корпуса привода со стенкой 2,2 мм, сам привод — вырез
-    sock = boxr(X0 - 2.2, X1 + 2.2, -ST / 2 - 2.2, ST / 2 + 2.2, -HALF - 1.0, HALF + 0.5)
+    """Корпус-ванна: дно, стенки со скруглёнными углами, шесть низких ложементов под приводы ног. Привод ставится
+    сверху, 4 × M2 × 6 снизу в рёбра; выше ложемента стенка вырезана — туда входят штекеры, оттуда провод
+    идёт к бедру. Печать — дном на стол, без поддержек. Сверху — крышка (lid)."""
+    x0, x1, y0, y1, z0, z1 = G["body"]; w = G["wall"]; top = z1 - 4.0
+    m = body_slab(z0, top) - body_slab(z0 + w, top + 5, w, ch=0.01)
+    cr = boxr(X0 - FIT - w, X1, -HP.RIB_Y - FIT - w, HP.RIB_Y + FIT + w, z0 + w - 0.01, CRADLE_Z)
     for n in G["mounts"]:
-        m += _leg_tf(n, place(sock, COLS_ZD, (0, 0, 0)))
-    for sd, sg in (("L", 1), ("R", -1)):
-        y_ = place(sock, COLS_YAW, (0, 0, YAW_FACE_Z - HALF))
-        m += (y_ if sg > 0 else y_.mirror([0, 1, 0])).translate(list(G["arm_s"][sd]))
-    m = m ^ boxr(x0, x1, y0, y1, z0, z1 - 4.0)              # гнёзда не выходят за габарит ванны
-    for sv in list(coxa_servos().values()) + list(yaw_servos().values()):
-        m -= sv                                                      # гнездо точно по приводу (зазор — в допуске печати)
-    for n in G["mounts"]:          # проход под качалки и кронштейны ног снизу
-        m -= _leg_tf(n, cyl(20, 9.0, 0, 0, z0 - 1.0))
-        for y in (S["holes_y"], -S["holes_y"]):        # 4 винта M2 снизу в рабочий торец привода поворота
-            for x in S["holes_x"][:2]:
-                m -= _leg_tf(n, cyl(6, S["m2"] / 2, x, y, -HALF - 0.5))
+        m += _leg_tf(n, cr)
+    m = m ^ body_slab(z0, top)                       # ложементы не выходят за габарит ванны
+    for n in G["mounts"]:
+        m -= _leg_tf(n, leg_drop() + boxr(-9.0, 30, -WIN_Y, WIN_Y, CRADLE_Z, 40))
+        for x, y in RIB_XY:                           # винты снизу, в рабочий торец привода поворота
+            m -= _leg_tf(n, cyl(20, S["m2"] / 2, x, -y, -HALF) + cyl(DRIVER, S["m2_head"] / 2, x, -y, z0 + FLOOR_SEAT - DRIVER / 2))
+    m -= yaw_drop()
+    for sg in (1, -1):
+        m -= boxr(40, 70, min(sg * 26, sg * 50), max(sg * 26, sg * 50), CRADLE_Z, 40)     # передние углы открыты: там два привода рядом
+        m -= cyl(66, 9.8, 0, sg * 9.4, -3.5, "x") ^ boxr(-40, 40, -30, 30, z0 + w, 40)      # место банок 18650 с зазором 0,5
     m -= cyl(6, 5.0, x1 - 1.0, 0, 8.5, "x")          # окно объектива камеры
-    for x, y in LID_SCREWS:                           # стойки Ø6 с отверстием под латунную вставку M2 × 3 (Ø3,2)
-        cx = min(max(x, x0 + 3.0), x1 - 3.0); cy = min(max(y, y0 + 3.0), y1 - 3.0)
-        top = z1 - 4.0; bottom = top - 8.0
-        m += cyl(top - bottom, 3.0, cx, cy, (top + bottom) / 2) - cyl(5, 1.6, cx, cy, top - 2.0)
+    for z, low in ((0.0, z0 + w), (10.0, CRADLE_Z)):    # обрезки стенок тоньше печатаемого и узкие столбики — убрать
+        for c in m.slice(z).decompose():
+            if c.area() < THIN:
+                m -= Manifold.extrude(c.offset(0.05), 60).translate([0, 0, low])
+    for x, y in LID_SCREWS:                           # стойки Ø6 с отверстием под латунную вставку M2 × 3 (Ø3,2), снизу скос к стенке
+        wx = (x0 + 1, y) if x < x0 + 9 else (x1 - 1, y) if x > x1 - 9 else (x, math.copysign(y1 - 1, y))
+        m += hull(cyl(8.0, 3.0, x, y, top - 4.0), cyl(14.0, 0.8, wx[0], wx[1], top - 7.0)) ^ body_slab(z0, top)
+    for x, y in LID_SCREWS:
+        m -= cyl(5, 1.6, x, y, top - 2.0)
     # контакты зарядки: две латунные пластины 40 × 12 мм на дне (в пазах 0,8 мм), «+» слева, «−» справа
     for y in BELLY_Y:
         m -= boxr(-20, 20, y - 6, y + 6, z0 - 1, z0 + 0.8)
+    return U([p for p in m.decompose() if p.volume() > 50.0])      # без отрезанных вырезами крошек
+@functools.lru_cache(None)
+@functools.lru_cache(None)
+def lid():
+    """Крышка 4 мм на винтах M2 в стойки ванны. Снизу к ней 4 × M2 × 6 подвешены приводы плеч, сверху — пазы под рёбра
+    приводов глаз (их держит eye_bracket), проходы проводов, решётка динамика. Печать — верхом на стол."""
+    x0, x1, y0, y1, z0, z1 = G["body"]
+    m = body_slab(z1 - 4.0, z1)
+    for sg in (1, -1):
+        x, y, z = G["arm_s"]["L"]; t = (0, 0, YAW_FACE_Z - HALF); mv = lambda q: (q if sg > 0 else q.mirror([0, 1, 0])).translate([x, sg * y, z])
+        deep = HALF - PAD_D; low = z1 - 4.0 - (YAW_FACE_Z - HALF + z)           # низ крышки в системе привода
+        st = boxr(X0, X0 + 16.0, 6.0 + FIT, HP.RIB_Y, deep, low + 0.01)
+        m += mv(place(st + st.mirror([0, 1, 0]), COLS_YAW, t))
+        m -= mv(place(boxr(X0 - FIT, X1 + FIT, -6.0 - FIT, 6.0 + FIT, 0, HALF + 0.05), COLS_YAW, t))
+        m -= mv(front_cut(COLS_YAW, t, LID_SEAT))
+        sv = eye_servos()["L" if sg > 0 else "R"]
+        b = sv.bounding_box(); ex, ey, ez = G["eye"]["L"]
+        fx = ex - HT - 4.0                                                     # рабочий торец привода глаза
+        for a in (fx + HP.RIBS[1][0], fx + HP.RIBS[0][0]):                     # пазы под нижние рёбра
+            m -= boxr(a - 0.15, a + 2.1, b[1] - FIT, b[4] + FIT, b[2] - 0.2, z1 + 1)
+        px = fx + (HP.PLUG[2] + HP.PLUG[3]) / 2; py = ey + (HP.PLUG[0] + HP.PLUG[1]) / 2      # нижний штекер глаза — сквозь крышку
+        m -= boxr(px - 2.4, px + 2.4, sg * py - 3.6, sg * py + 3.6, z1 - 5, z1 + 1)
+        for bx, by in EYE_FEET:
+            m -= cyl(10, 0.8, bx, sg * by, z1)
+        for k, (cx, cy) in CABLE_LID.items():                                  # скруглённое окно под два штекера
+            m -= slab([(cx - 1.5, sg * cy, 3.5), (cx + 1.5, sg * cy, 3.5)], z1 - 5, z1 + 1, 0.01)
+    for i in range(-2, 3):
+        for j in range(-2, 3):
+            m -= cyl(10, 0.9, -32 + 3.2 * i, 3.2 * j, z1)
+    for x, y in LID_SCREWS:                                                    # головки M2 утоплены: над ними ходит кронштейн плеча
+        m -= cyl(10, 1.15, x, y, z1) + cyl(4.4, S["m2_head"] / 2, x, y, z1)
     return m
 
 
 @functools.lru_cache(None)
-def lid():
-    """Крышка 4 мм на винтах M2 в стойки ванны: отверстия под качалки плеч, решётка динамика, площадки под
-    приводы глаз. Печать — верхом на стол."""
-    x0, x1, y0, y1, z0, z1 = G["body"]
-    m = boxr(x0, x1, y0, y1, z1 - 4.0, z1)
-    for sd in "LR":
-        x, y, z = G["arm_s"][sd]
-        m -= cyl(30, 7.8, x, y, z1)                  # качалка привода плеча выходит над крышкой
-    for sv in yaw_servos().values():                  # верх привода плеча проходит сквозь крышку
-        m -= sv
-    for i in range(-2, 3):
-        for j in range(-2, 3):
-            m -= cyl(10, 0.9, -32 + 3.2 * i, 3.2 * j, z1)
-    for sd in "LR":                                   # площадки под приводы глаз (привод лежит на крышке)
-        b = eye_servos()[sd].bounding_box()
-        m += boxr(b[0] + 1.5, b[3] - 1.5, b[1] + 1.0, b[4] - 1.0, z1 - 0.01, b[2] + 0.01) if b[2] > z1 else Manifold()
-    for x, y in LID_SCREWS:
-        m -= cyl(10, 1.15, x, y, z1)
-    return m
-
-
-# ---------------- сборка в позе ----------------
+def eye_bracket(s=1):
+    """Уголок привода глаза (в системе корпуса): стенка на опорном торце, 2 × M2 × 8 в верхние отверстия рёбер; нижние рёбра
+    стоят в пазах крышки; подошва — 2 самореза M2 × 6 в крышку. Раньше привод глаза ничем не крепился. Печать — стенкой на стол."""
+    x, y, z = G["eye"]["L"]; z1 = G["body"][5]; _, cols = eye_servo_body(1); t = (x - HALF - HT - 4.0, y, z)
+    xf = t[0] - HALF; xb = xf - G["plate"]; a, b = y + X0 + 2.5, y - 5.8       # ширина стенки — под два дальних столбца
+    wall = slab([(-(z1 + 3), a, 3), (-(z1 + 3), b, 3.6), (-(z + 8), a, 3.6), (-(z + 8), b, 3.6)], xb, xf).rotate([0, 90, 0])
+    foot = slab([(xb, a, 3), (xb, b, 3), (EYE_FEET[0][0], EYE_FEET[0][1], 3.4), (EYE_FEET[1][0], EYE_FEET[1][1], 3.4)], z1, z1 + 3.0)
+    st = boxr(X0, X0 + 16.0, 6.0 + FIT, HP.RIB_Y, -HALF - 0.01, -HALF + PAD_D)
+    m = wall + foot + place(st, cols, t) - rear_cut(cols, t)
+    for bx, by in EYE_FEET:
+        m -= cyl(10, 1.15, bx, by, z1 + 2) + cyl(20, 2.1, bx, by, z1 + 13)
+    m = m ^ boxr(-99, 99, -99, 99, z1, 99)
+    return m if s > 0 else m.mirror([0, 1, 0])
 def leg_assembly(n, qc, qf, qk):
     """{звено: [(имя, деталь)]} в системе корпуса. Углы в градусах."""
     x, y, yaw = G["mounts"][n]
@@ -558,6 +694,7 @@ def fixed_parts():
     for n, m in coxa_servos().items(): f[f"coxa_servo_{n}"] = m
     for s, m in yaw_servos().items(): f[f"yaw_servo_{s}"] = m
     for s, m in eye_servos().items(): f[f"eye_servo_{s}"] = m
+    for s_, k_ in (("L", 1), ("R", -1)): f[f"eye_bracket_{s_}"] = eye_bracket(k_)
     for k, m in electronics().items(): f[k] = m
     for i, m in enumerate(edge_sensors()): f[f"edge_{i}"] = m
     for s, m in zip("LRC", ir_receivers()): f[f"ir_{s}"] = m
@@ -593,7 +730,7 @@ def _flat(asm):
 
 RULES = """Правила движения «Компакт мини» (соблюдают симуляция и прошивка):
 1. Клешни: подъём −20…+90° (вверх-назад на спину не нужно; до стола клешня достаёт, когда Харви приседает),
-   локоть −140…+60°; поворот внутрь до −10° (другая клешня), наружу до 70°, но пока клешня ниже крышки —
+   локоть −130…+60°; поворот внутрь до −10° (другая клешня), наружу до 30°, но пока клешня ниже крышки —
    наружу не больше 8° (там передняя нога); поднятая выше 60° — только прямо или наружу (глаза).
 2. Подъём клешни выше 60° — свой глаз отклонён наружу на 45°.
 4. Локоть, запястье и губки ниже крышки не заходят за переднюю кромку корпуса (x ≤ 67 мм) — там камера, ноги и датчики.
@@ -613,7 +750,7 @@ def claw_points(s, qy, qp, qe):
 
 def claw_ok(qy, qp, qe, s="L"):
     """Разрешённые позы клешни (правила 1, 4, 5): на запрещённые проверку не тратим, прошивка их не даёт."""
-    if not (-10 <= qy <= 70 and -20 <= qp <= 90 and -140 <= qe <= 60):
+    if not (-10 <= qy <= 30 and -20 <= qp <= 90 and -130 <= qe <= 60):
         return False
     x1, z1 = G["body"][1], G["body"][5]
     pts = claw_points(s, qy, qp, qe)
@@ -701,7 +838,7 @@ PRINTED = {   # деталь: (функция, сколько штук, мате
     "coxa_bracket": (coxa_bracket, 6, "PLA"), "femur_link": (femur_link, 6, "PLA"), "tibia": (tibia, 6, "PLA"),
     "foot": (foot, 6, "TPU"), "yaw_bracket": (yaw_bracket, 2, "PLA"), "upper_arm": (upper_arm, 2, "PLA"),
     "forearm": (forearm, 2, "PLA"), "fixed_jaw": (lambda: fixed_jaw(1), 2, "PLA"), "moving_jaw": (lambda: moving_jaw(1), 2, "PLA"),
-    "eye_stalk": (lambda: eye_stalk(1), 2, "PLA"), "chassis": (chassis, 1, "PLA"), "lid": (lid, 1, "PLA"),
+    "eye_stalk": (lambda: eye_stalk(1), 2, "PLA"), "eye_bracket": (lambda: eye_bracket(1), 2, "PLA"), "chassis": (chassis, 1, "PLA"), "lid": (lid, 1, "PLA"),
     "dock_pad": (dock_pad, 1, "PLA"), "dock_tower": (dock_tower, 1, "PLA"), "dock_cover": (dock_cover, 1, "PLA"), "leg_stand": (leg_stand, 1, "PLA"),
 }
 PARTS_G = {"STS3032 × 28": 28 * 20.0, "2 × 18650": 2 * 47.0, "Pi Zero 2 W": 11.0, "RP2350-Zero": 3.0, "DC-DC 6 В + 5 В": 18.0,
@@ -833,6 +970,144 @@ def check_beacon(verbose=True):
     return out
 
 
+def joints():
+    """Узлы стенда и ноги: (имя, деталь, cols, t, сторона, длина винта). Деталь и привод — в одной системе."""
+    return [("стойка — привод поворота", leg_stand(), COLS_ZD, (0, 0, stand_zj()), -1, 8.0),
+            ("кронштейн — качалка поворота", coxa_bracket(), COLS_ZD, (0, 0, 0), +1, 6.0),
+            ("кронштейн — привод бедра", coxa_bracket(), COLS_YB, (G["cox"], 0, 0), -1, 8.0),
+            ("бедро — качалка бедра", femur_link(), COLS_YB, (0, 0, 0), +1, 6.0),
+            ("бедро — привод колена", femur_link(), COLS_KNEE, (G["fem"], 0, 0), -1, 8.0),
+            ("голень — качалка колена", tibia(), COLS_KNEE, (0, 0, 0), +1, 6.0)]
+
+
+def joint_screws(side, length, driver=0.0):
+    """4 винта M2 DIN 912 узла в системе привода (стержень Ø2, головка Ø3,8 × 2), driver — свободный путь над ними."""
+    xy, z = (HORN_XY, HALF + HT + HORN_T) if side > 0 else (RIB_XY, HALF + G["plate"])
+    m = Manifold()
+    for x, y in xy:
+        m += cyl(length, 1.0, x, y, side * (z - length / 2)) + cyl(2.0 + driver, 1.9, x, y, side * (z + 1.0 + driver / 2))
+    return m
+
+
+def bearing(part, side, cols, t):
+    """Наименьшая доля кольца под головкой винта (Ø2,4–3,8), под которой есть пластик на глубину 0,3 мм."""
+    xy, z = (HORN_XY, HALF + HT + HORN_T) if side > 0 else (RIB_XY, HALF + G["plate"])
+    rings = [cyl(0.3, 1.9, x, y, side * (z - 0.15)) - cyl(1, 1.2, x, y, side * z) for x, y in xy]
+    return min(inter(part, place(k, cols, t)) / k.volume() for k in rings)
+
+
+def fit_report():
+    """Каждый узел: деталь × свой привод, винты с отвёрткой × деталь, сколько резьбы занято и запас до корпуса."""
+    out = []
+    for name, part, cols, t, side, length in joints():
+        if side > 0:
+            deep = length - HORN_T; thread = min(deep, HP.DISC_T); spare = HT - deep          # конец винта — торец корпуса
+        else:
+            tip = -SD + length - G["plate"]                         # z конца винта; дальше — место штекера
+            thread = min(tip, HP.RIBS[1][1]) - HP.RIBS[1][0]; spare = HP.PLUG[2] - tip
+        out.append({"узел": name, "винт": f"M2 × {length:.0f}", "пересечение мм³": inter(part, servo_at(cols, t)),
+                    "винт и отвёртка мм³": inter(part, place(joint_screws(side, length, DRIVER - 2.0), cols, t)),
+                    "опора головки %": round(100 * bearing(part, side, cols, t)),
+                    "резьба мм": round(thread, 2), "запас за резьбой мм": round(spare, 2)})
+    return out
+
+
+def body_joints():
+    """Узлы корпуса и клешни: (имя, деталь, cols, t, вид, длина винта, плоскость под головкой от середины привода).
+    Вид: horn — в качалку, rear — в дальние от качалки рёбра, front — в ближние."""
+    f = G["fore"]; grip = (GX, GY, GRIP_Z + HALF); cz = (0, 0, YAW_FACE_Z - HALF); ax, ay, az = G["arm_s"]["L"]
+    ex, ey, ez = G["eye"]["L"]; _, ec = eye_servo_body(1); h = HALF + HT + HORN_T
+    out = [(f"дно — привод поворота {n}", _leg_inv(n, chassis()), COLS_ZD, (0, 0, 0), "front", 6.0, -G["body"][4] - FLOOR_SEAT) for n in G["mounts"]]
+    return out + [("крышка — привод плеча", lid().translate([-ax, -ay, -az]), COLS_YAW, cz, "front", 6.0, LID_SEAT),
+                  ("кронштейн плеча — качалка", yaw_bracket(), COLS_ZU, cz, "horn", 4.0, HALF + HT + HORN_SEAT),
+                  ("кронштейн плеча — привод подъёма", yaw_bracket(), COLS_YB, (0, 0, 0), "rear", 8.0, HALF + G["plate"]),
+                  ("плечо — качалка подъёма", upper_arm(), COLS_YB, (0, 0, 0), "horn", 6.0, h),
+                  ("плечо — привод локтя", upper_arm(), COLS_KNEE, (G["a1"], 0, 0), "rear", 8.0, HALF + G["plate"]),
+                  ("предплечье — качалка локтя", forearm(), COLS_KNEE, (0, 0, 0), "horn", 6.0, h),
+                  ("предплечье — привод захвата", forearm().translate([-f, 0, 0]), COLS_ZD, grip, "rear", 8.0, HALF + G["plate"]),
+                  ("неподвижная губка — привод захвата", fixed_jaw(1), COLS_ZD, grip, "front", 8.0, HALF + G["plate"]),
+                  ("подвижная губка — качалка", moving_jaw(1).translate([GX, GY, 0]), COLS_ZD, grip, "horn", 4.0, HALF + HT + 1.8),
+                  ("уголок — привод глаза", eye_bracket(1).translate([-ex, -ey, -ez]), ec, (-HALF - HT - 4.0, 0, 0), "eye", 8.0, HALF + G["plate"])]
+
+
+def _leg_inv(n, m):
+    x, y, yaw = G["mounts"][n]
+    return m.translate([-x, -y, 0]).rotate([0, 0, -yaw])
+
+
+def body_report():
+    """Каждый узел корпуса и клешни: деталь × привод, 4 винта с отвёрткой × деталь, опора головок, занятая резьба."""
+    out = []
+    for name, part, cols, t, kind, length, seat in body_joints():
+        side = 1 if kind in ("horn", "front") else -1
+        xy = HORN_XY if kind == "horn" else RIB_XY if kind != "eye" else tuple(q for q in RIB_XY if q[1] > 0)
+        scr = U([cyl(length, 1.0, x, y, side * (seat - length / 2)) + cyl(DRIVER, 1.9, x, y, side * (seat + DRIVER / 2)) for x, y in xy])
+        rings = [cyl(0.3, 1.9, x, y, side * (seat - 0.15)) - cyl(1, 1.2, x, y, side * seat) for x, y in xy]
+        tip = seat - length
+        if kind == "horn": thread = min(HALF + HT - tip, HP.DISC_T); spare = tip - HALF
+        else: thread = min(HALF - 3.0 - tip, HP.RIBS[1][1] - HP.RIBS[1][0]); spare = None
+        out.append({"узел": name, "винт": f"{len(xy)} × M2 × {length:.0f}", "пересечение мм³": inter(part, servo_at(cols, t)),
+                    "винт и отвёртка мм³": inter(part, place(scr, cols, t)), "опора головки %": round(100 * min(inter(part, place(k, cols, t)) / k.volume() for k in rings)),
+                    "резьба мм": round(thread, 2), "запас до корпуса мм": spare if spare is None else round(spare, 2)})
+    return out
+
+
+def body_assembly_path():
+    """Сборка корпуса: наибольшее пересечение, мм³, пока деталь опускают на место сверху (40 мм)."""
+    ch = chassis(); legs = coxa_servos(); ys = yaw_servos(); out = {}
+    for n, sv in legs.items():
+        out[f"привод {n} в ванну"] = max(inter(sv.translate([0, 0, k]), ch) for k in range(41))
+    out["привод плеча в крышку снизу"] = max(inter(ys["L"].translate([0, 0, -k]), lid()) for k in range(41))
+    down = U([ch] + list(legs.values())); up = U([lid()] + list(ys.values()))
+    out["крышка с приводами плеч на ванну"] = max(inter(up.translate([0, 0, k]), down) for k in range(41))
+    return out
+
+
+def body_plug_space():
+    """Место под оба штекера каждого привода ноги в корпусе (7 мм от боковины): ванна, крышка, начинка, мм³."""
+    x0, x1, z0, z1 = HP.PLUG; out = {}
+    rest = {k: m for k, m in fixed_parts().items() if not k.startswith("coxa_servo")}
+    b = boxr(x0 - 0.3, x1 + 0.3, 6.0, 13.0, z0, z1).translate([0, 0, HALF]); both = place(b + b.mirror([0, 1, 0]), COLS_ZD, (0, 0, 0))
+    for n in G["mounts"]:
+        out[n] = round(inter(_leg_tf(n, both), U(list(rest.values()) + [m for k, m in coxa_servos().items() if k != n])), 2)
+    return out
+
+
+def side_gaps():
+    """Свободный ход привода вбок в каждом гнезде (мм на сторону, предел поиска 0,5)."""
+    out = {}
+    for name, part, cols, t, side, _ in joints():
+        if side > 0: continue
+        sv = servo_sym()
+        for axis in ("y", "x") if part is leg_stand() else ("y",):
+            dirs = ((0, 1, 0), (0, -1, 0)) if axis == "y" else ((-1, 0, 0),)
+            free = 0.0
+            for k in range(1, 11):
+                d = 0.05 * k
+                if any(inter(part, place(sv.translate([c * d for c in u]), cols, t)) > 0.01 for u in dirs): break
+                free = d
+            out[f"{name}, {axis}"] = round(free, 2)
+    return out
+
+
+def stand_insertion():
+    """Наибольшее пересечение, мм³, пока привод вдвигают в стойку горизонтально (60 → 0 мм, на 0,2 ниже крышки)."""
+    sv = servo_at(COLS_ZD, (0, 0, stand_zj() - 0.2))
+    return max(inter(leg_stand(), sv.translate([0.5 * k, 0, 0])) for k in range(121))
+
+
+def plug_space():
+    """Место под штекер 1,25 мм и провод с обеих сторон привода: пересечение с деталью, мм³."""
+    x0, x1, z0, z1 = HP.PLUG; out = {}
+    for name, part, cols, t, side, _ in joints():
+        if side > 0: continue
+        for sg in (1, -1):
+            b = boxr(x0 - 0.3, x1 + 0.3, 6.0, 13.0, z0, z1).translate([0, 0, HALF])
+            b = b if sg > 0 else b.mirror([0, 1, 0])
+            out[f"{name}, сторона {sg:+d}"] = round(inter(part, place(b, cols, t)), 2)
+    return out
+
+
 def check_stand(verbose=True):
     """Стенд ноги: нога во всех рабочих позах не задевает стенд; в стойке стопа на столе."""
     zj = G["tib"] - G["fem"] * math.sin(math.radians(20))
@@ -883,7 +1158,7 @@ def export_stl(out=None):
     out = out or os.path.join(HERE, "stl"); os.makedirs(out, exist_ok=True)
     for k, (fn, n, mat) in PRINTED.items():
         to_tm(fn()).export(os.path.join(out, f"{k}{'_x' + str(n) if n > 1 else ''}_{mat}.stl"))
-    for k, fn in (("fixed_jaw_R", lambda: fixed_jaw(-1)), ("moving_jaw_R", lambda: moving_jaw(-1)), ("eye_stalk_R", lambda: eye_stalk(1).mirror([0, 1, 0]))):
+    for k, fn in (("fixed_jaw_R", lambda: fixed_jaw(-1)), ("moving_jaw_R", lambda: moving_jaw(-1)), ("eye_stalk_R", lambda: eye_stalk(1).mirror([0, 1, 0])), ("eye_bracket_R", lambda: eye_bracket(-1))):
         to_tm(fn()).export(os.path.join(out, f"{k}_PLA.stl"))
     return out
 
@@ -907,9 +1182,9 @@ def export_sim(out):
         tm = to_tm(m); tm.vertices = tm.vertices / 1000.0
         f = f"{body}__{mat}.stl"; tm.export(os.path.join(out, f)); man.setdefault(body, []).append([f, mat])
     fx = fixed_parts()
-    put("torso", "grey", [fx["chassis"], fx["lid"]])
+    put("torso", "grey", [fx["chassis"], fx["lid"], fx["eye_bracket_L"], fx["eye_bracket_R"]])
     put("torso", "servo", [m for k, m in fx.items() if "servo" in k])
-    put("torso", "pcb", [m for k, m in fx.items() if k not in ("chassis", "lid") and "servo" not in k and "18650" not in k])
+    put("torso", "pcb", [m for k, m in fx.items() if k not in ("chassis", "lid", "eye_bracket_L", "eye_bracket_R") and "servo" not in k and "18650" not in k])
     put("torso", "battery", [fx["батарея 2S 18650"]])
     put("leg_coxa", "orange", [coxa_bracket()]); put("leg_coxa", "servo", [femur_servo_coxa()])
     put("leg_femur", "orange", [femur_link()]); put("leg_femur", "servo", [knee_servo_femur()])

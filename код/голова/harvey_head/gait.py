@@ -3,7 +3,8 @@
 Команда — та же, что даёт поведение (behavior.py): {"v": (вперёд мм/с, влево мм/с, поворот °/с), "pose": "stand" | "lie"}.
 Размеры ног — из CAD (mini_geometry.json, выгружает модели/мини/harvey_mini_parts.py export_head); симуляция берёт эту же
 походку (код/симуляция/мини/harvey_mini.py), поэтому её проверки — проверки этого кода.
-Скорость меняется плавно (разгон 0,8 м/с² и 0,8 рад/с²), шаг — две тройки ног по очереди, подъём стопы 15 мм.
+Скорость меняется плавно (разгон 0,8 м/с² и 0,8 рад/с²), шаг — две тройки ног по очереди, подъём стопы 12 мм
+(при 15 мм колено уходило до −133° при пределе −130°).
 Нули и направления приводов — как суставы в симуляции (предварительно: задаются при сборке).
 """
 from __future__ import annotations
@@ -89,7 +90,7 @@ def foot_targets(geo: Geometry, phase: float, vel, t_half: float, lift: float, d
 
 
 class Gait:
-    def __init__(self, geo: Geometry | None = None, t_half: float = 0.30, lift: float = 15.0, accel: float = 800.0,
+    def __init__(self, geo: Geometry | None = None, t_half: float = 0.30, lift: float = 12.0, accel: float = 800.0,
                  turn_accel: float = 0.8, lie_rate: float = 20.0):
         self.geo = geo or load()
         self.t_half, self.lift, self.accel, self.turn_accel, self.lie_rate = t_half, lift, accel, turn_accel, lie_rate

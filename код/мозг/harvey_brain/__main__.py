@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .assistant import Assistant
 from .dialog import Dialog
+from .cloud import KEY_VARIABLE, SETTINGS_FILE, BackupChat, YandexChat, cloud_settings
 from .llm import OllamaChat
 from .memory import Memory, resolve_home
 from .reply import Reply, to_head
@@ -17,7 +18,8 @@ from .vision import FaceFinder, HeadFrames, Sight, Watcher, WebcamFrames
 from .speech import (HalfDuplexSpeaker, MicListener, ModelsPathError, PiperSpeaker, RemoteMicListener, RemoteSpeaker,
                      resolve_models_dir)
 
-DEFAULT_MODEL = "qwen3.6:35b"
+DEFAULT_MODEL = "qwen3.5:9b"          # запасная, на этом ПК
+CLOUD_MODEL = "qwen4-35b-a3b"          # основная, Yandex AI Studio
 VISION_MODEL = Path("vision") / "face_detection_yunet_2023mar.onnx"      # в папке моделей
 VISION_FPS = 5
 VISION_MODES = ("head", "webcam", "off")
@@ -34,7 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--voice", action="store_true", help="в --text ещё и говорить вслух (Piper)")
     p.add_argument("--models", help="папка моделей речи (иначе HARVEY_MODELS, иначе ~/.harvey/models; только ASCII-путь)")
     p.add_argument("--home", help="папка памяти Харви (иначе HARVEY_HOME, иначе ~/.harvey): memory.json")
-    p.add_argument("--model", default=DEFAULT_MODEL, help="модель Ollama")
+    p.add_argument("--model", default=DEFAULT_MODEL, help="запасная модель Ollama (нет интернета)")
+    p.add_argument("--cloud-model", default=CLOUD_MODEL, help="основная модель в Yandex AI Studio")
+    p.add_argument("--local", action="store_true", help="без облака: только модель Ollama")
+    p.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="адрес Ollama")
     p.add_argument("--port", type=int, default=8765, help="порт для головы")
     p.add_argument("--no-head", action="store_true", help="без сервера для головы")
     p.add_argument("--head-audio", action="store_true", help="слушать микрофонами головы и говорить её динамиком (по Wi-Fi)")
@@ -165,6 +170,19 @@ async def run(args, input_fn, server, llm, out, listener=None, speaker=None, ass
         await shut_down(background, (listener, speaker, sight), (server, media))
 
 
+def build_llm(args, home, about, out):
+    """Облако с запасной локальной моделью; --local или нет настроек облака — только локальная."""
+    local = OllamaChat(args.model, url=args.ollama_url, about=about)
+    if args.local:
+        return local
+    settings = cloud_settings(home)
+    if settings is None:
+        out(f"Облако не настроено (нужны {KEY_VARIABLE} и {SETTINGS_FILE}, см. README) — говорю через {args.model}.")
+        return local
+    out(f"Модель: {args.cloud_model} в облаке, запасная {args.model}.")
+    return BackupChat(YandexChat(args.cloud_model, *settings, about=about), local, out)
+
+
 def warm_up(llm, out) -> threading.Thread:
     out("Харви просыпается…")
 
@@ -239,9 +257,10 @@ def main(argv=None, input_fn=input, server=None, llm=None, out=print, listener=N
         server = server or HeadServer(port=args.port)
     else:
         server = None
-    memory = Memory(resolve_home(args.home, os.environ, Path.home()) / "memory.json")
+    home = resolve_home(args.home, os.environ, Path.home())
+    memory = Memory(home / "memory.json")
     memory.load()
-    llm = llm or OllamaChat(args.model, about=memory.about)
+    llm = llm or build_llm(args, home, memory.about, out)
     warming = warm_up(llm, out)
     try:
         asyncio.run(run(args, input_fn, server, llm, out, listener, speaker, Assistant(memory), clock, poll_s, media, sight, vision_s))

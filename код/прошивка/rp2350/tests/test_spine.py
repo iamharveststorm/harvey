@@ -2,11 +2,12 @@
 import pytest
 
 import edge
+import pins
 from fakes import FakeBus, FakeI2C, FakePin, FakePort, FakeVL53L4CD
 from spine import GOAL_POS, Spine
 
 NAMES = ("FL", "FR", "BL", "BR", "L", "R")
-CFG = {"bat_low": 6.8, "bat_critical": 6.4, "telemetry_ms": 50, "edge_names": NAMES}
+CFG = {"bat_low": pins.BAT_LOW_V, "bat_critical": pins.BAT_CRITICAL_V, "telemetry_ms": 50, "edge_names": NAMES}
 
 
 class Clock:
@@ -110,11 +111,11 @@ def test_relax_survives_a_dead_bus():
 
 
 def test_battery_events_and_sitting_allows_only_standing_still():
-    sp, p, _, clock = make(ina=Ina(volts=6.6))
-    step(sp, clock, ms=100)
-    assert p["port"].of("ev", "bat_low")[0]["info"] == 6.6
+    sp, p, _, clock = make(ina=Ina(volts=6.8))
+    step(sp, clock, ms=100, n=20)
+    assert p["port"].of("ev", "bat_low")[0]["info"] == 6.8
     p["ina"].v = 6.3
-    step(sp, clock, ms=100)
+    step(sp, clock, ms=100, n=20)
     assert p["port"].of("ev", "bat_critical")
     p["port"].push({"t": "j", "v": [40, 0, 0], "q": {"11": 1}}, {"t": "j", "v": [0, 0, 0], "q": {"12": 2}})
     step(sp, clock)
@@ -183,14 +184,75 @@ def test_relaxed_flag_in_telemetry():
 
 
 def test_battery_event_only_when_level_changes():
-    sp, p, _, clock = make(ina=Ina(volts=6.6))
-    step(sp, clock, ms=100, n=3)
+    sp, p, _, clock = make(ina=Ina(volts=6.8))
+    step(sp, clock, ms=100, n=23)
     assert len(p["port"].of("ev", "bat_low")) == 1
     p["ina"].v = 7.5
-    step(sp, clock, ms=100)
-    p["ina"].v = 6.6
-    step(sp, clock, ms=100)
+    step(sp, clock, ms=100, n=20)
+    p["ina"].v = 6.8
+    step(sp, clock, ms=100, n=20)
     assert len(p["port"].of("ev", "bat_low")) == 2
+
+
+def test_thresholds_leave_room_for_the_6_v_converter():
+    assert (pins.BAT_LOW_V, pins.BAT_CRITICAL_V) == (7.0, 6.6)
+
+
+def test_short_sag_does_not_sit_the_robot_down():
+    sp, p, _, clock = make(ina=Ina(volts=7.4))
+    step(sp, clock, ms=100, n=20)
+    p["ina"].v = 6.0                                                  # рывок приводов 0,3 с
+    step(sp, clock, ms=100, n=3)
+    p["ina"].v = 7.4
+    step(sp, clock, ms=100, n=20)
+    assert sp.bat_level == "ok" and not p["port"].of("ev", "bat_low") and not p["port"].of("ev", "bat_critical")
+
+
+def test_battery_is_judged_only_after_two_seconds_of_samples():
+    sp, _, _, clock = make(ina=Ina(volts=6.0))
+    step(sp, clock, ms=100, n=19)
+    assert sp.bat_level == "unknown"
+    step(sp, clock, ms=100)
+    assert sp.bat_level == "critical"
+
+
+def sat_down(**kw):
+    sp, p, _, clock = make(ina=Ina(volts=6.5), **kw)
+    step(sp, clock, ms=100, n=20)
+    assert sp.bat_level == "critical"
+    return sp, p, clock
+
+
+def test_sitting_robot_does_not_stand_up_when_voltage_rebounds():
+    sp, p, clock = sat_down()
+    p["ina"].v = pins.BAT_RECOVER_V - 0.05                            # нагрузка упала — напряжение подросло
+    step(sp, clock, ms=100, n=40)
+    p["port"].push({"t": "j", "v": [40, 0, 0], "q": {"11": 1}})
+    step(sp, clock)
+    assert sp.bat_level == "critical" and p["buses"]["A"].sync == []
+    assert len(p["port"].of("ev", "bat_critical")) == 1 and not p["port"].of("ev", "bat_low")
+
+
+def test_sitting_ends_at_the_recovery_voltage():
+    sp, p, clock = sat_down()
+    p["ina"].v = pins.BAT_RECOVER_V + 0.05
+    step(sp, clock, ms=100, n=20)
+    assert sp.bat_level == "ok"
+
+
+def test_sitting_ends_on_the_charger():
+    sp, p, clock = sat_down()
+    p["ina"].v, p["ina"].a = 6.8, -1.0
+    step(sp, clock, ms=100, n=20)
+    assert sp.bat_level == "low" and sp.docked
+
+
+def test_unplugged_battery_forgets_old_samples():
+    sp, p, _, clock = make(ina=Ina(volts=7.4))
+    step(sp, clock, ms=100, n=20)
+    p["ina"].v = 0.0                                                  # батарею вынули, плата живёт от USB
+    step(sp, clock, ms=100, n=20)
+    assert sp.bat_level == "unknown" and not p["port"].of("ev", "bat_critical")
 
 
 def test_docked_needs_current_below_minus_50_ma():

@@ -92,7 +92,7 @@ def test_head_event_is_spoken():
 
 def test_parser_defaults():
     a = build_parser().parse_args(["--text"])
-    assert a.port == 8765 and a.model == "qwen3.6:35b" and not a.no_head
+    assert a.port == 8765 and a.model == "qwen3.5:9b" and a.cloud_model == "qwen4-35b-a3b" and not a.no_head and not a.local
 
 
 def test_warm_messages():
@@ -273,7 +273,7 @@ def test_llm_gets_memory_about(monkeypatch):
     from harvey_brain import __main__ as m
     seen = []
 
-    def fake_chat(model, about):
+    def fake_chat(model, url, about):
         seen.append(about)
         return FakeLLM()
     monkeypatch.setattr(m, "OllamaChat", fake_chat)
@@ -281,6 +281,31 @@ def test_llm_gets_memory_about(monkeypatch):
     feed = iter(["", ""])
     m.main(["--text", "--no-head"], input_fn=lambda: next(feed), out=lambda s: None)
     assert "Аня" in seen[0]()
+
+
+def built_llm(home, monkeypatch, *extra, folder=True):
+    from harvey_brain import __main__ as m
+    monkeypatch.setenv("HARVEY_LLM_KEY", "k")
+    home.mkdir(parents=True, exist_ok=True)
+    if folder:
+        (home / "llm.json").write_text('{"folder": "f1"}', "utf-8")
+    out = []
+    return m.build_llm(build_parser().parse_args(["--text", *extra]), home, lambda: "", out.append), out
+
+
+def test_cloud_is_main_and_local_is_backup(home, monkeypatch):
+    llm, out = built_llm(home, monkeypatch, "--model", "m", "--ollama-url", "http://x:1")
+    assert (llm.cloud.model, llm.local.model, llm.local.url) == ("qwen4-35b-a3b", "m", "http://x:1")
+    assert any("qwen4-35b-a3b" in line for line in out) and not any("k" == w for line in out for w in line.split())
+
+
+def test_local_flag_and_missing_settings_mean_ollama_only(home, monkeypatch):
+    from harvey_brain.llm import OllamaChat
+    llm, _ = built_llm(home, monkeypatch, "--local")
+    assert type(llm) is OllamaChat
+    (home / "llm.json").unlink()
+    llm, out = built_llm(home, monkeypatch, folder=False)
+    assert type(llm) is OllamaChat and any("llm.json" in line for line in out)
 
 
 # --- --head-audio ----------------------------------------------------------------------------------------------
