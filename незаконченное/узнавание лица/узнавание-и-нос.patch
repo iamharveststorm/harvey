@@ -1,0 +1,1636 @@
+diff --git a/код/голова/README.md b/код/голова/README.md
+index 6edb0bc..a53e974 100644
+--- a/код/голова/README.md
++++ b/код/голова/README.md
+@@ -38,7 +38,8 @@ aliases: [Голова мини, Pi Zero мини]
+ | `preview.py` | лист выражений и анимация (`глаза_выражения.png`, `глаза_анимация.gif`) |
+ 
+ Команды от ПК:
+-- `goal` — цель поведения: `look`, `hand`, `home`, `idle`;
++- `goal` — цель поведения: `look`, `hand`, `home`, `idle`, `face` (искать лицо по кругу с поднятым носом), `peek` (приподнять нос на месте, только если Харви ничем не занят);
++- `face` с `deg` — повернуться на угол и посмотреть в лицо; `look` с `az` — ПК сейчас видит лицо под этим азимутом;
+ - `emote` — выражение на время;
+ - `look` — куда смотреть;
+ - `play` — проиграть звук;
+@@ -60,6 +61,7 @@ C:\venvs\harvey-head\Scripts\python.exe -m pytest -q tests
+ датчикам — в симуляции: [[код/симуляция/мини/README|Симуляция мини]], раздел «Поведение по датчикам».
+ 
+ - Цели: «look» — осмотреться (6 остановок по 60°), «hand» — подойти к руке и встать в ~9 см, «home» — на станцию.
++- «face» / «peek» — посмотреть человеку в лицо. Камера наклонена на 15° вниз, поэтому сидящего Харви видит только с поднятым носом: корпус наклоняется ногами на 10° (при 11° задние колени уходят за −130°). По расчёту лицо на высоте 40–50 см видно с 0,8–1 м, ближе — нет. Нос поднимается и опускается 0,5 с, только стоя; перед шагом корпус сначала выравнивается (у наклонённого передние датчики края не достают до стола), `cal` с поднятым носом не шлётся. Лица нет 3 с — следующая остановка через 45° или конец; есть — смотрит 6 с.
+ - Край стола: прочь от датчиков, под которыми пусто, ещё 0,5 с, разворот на 120° — и снова к цели.
+ - Подняли: стоять, пока все датчики края не видят стол 1 с подряд, потом осмотреться.
+ - Курс — по гироскопу (`tel["gyr"]`): повороты на угол, при ходьбе курс держится сам.
+diff --git a/код/голова/harvey_head/behavior.py b/код/голова/harvey_head/behavior.py
+index 672e07f..e1afa2f 100644
+--- a/код/голова/harvey_head/behavior.py
++++ b/код/голова/harvey_head/behavior.py
+@@ -4,7 +4,11 @@
+ в шаги модуль походки. Рефлексы края и «подняли» остаются в RP2350: поведение лишь решает, что делать дальше.
+ 
+ Цели (request): «look» — осмотреться, «hand» — подойти к руке, «home» — на станцию, «turn» (deg=…) — повернуться
+-на угол на месте (к человеку; + — налево).
++на угол на месте (к человеку; + — налево); «face» — посмотреть человеку в лицо: повернуться (deg=…, если известно куда),
++приподнять нос ногами и держать, пока видно лицо; без deg — искать лицо по кругу с остановками; «peek» — только
++приподнять нос на месте и вернуться, если Харви ничем не занят.
++Камера наклонена вниз, сидящего за столом видно лишь с поднятым носом и с 0,8–1 м (см. face_up). Лицо ищет ПК: азимут
++приходит в "face" — {"bearing_deg"}.
+ «Зрение» (камера, разбор — на голове, harvey_head/dock_tag.py, или на ПК) — словарь находок: "hand" и "dock" —
+ {"bearing_deg", "dist_mm"} руки или метки AprilTag станции в кадре.
+ Домой — без ПК и в темноте: найти станцию (метка или ИК-маяк), повернуться к ней (по метке — сразу, по маяку — проход
+@@ -38,9 +42,16 @@ OVERSHOOT_S = 0.45                                        # башенку ви
+ TABLE_HOLD_S = 0.6                                        # «снова стол» — не меньше 0,6 с: у края площадки луч дрожит от шага
+ LIE_WAIT_S, RETRY_BACK_S = 3.0, 5.0                       # повтор: отойти на 20 см — чтобы снова увидеть площадку
+ CHARGE_A = -0.05                                          # ток заряда (как spine.CHARGE_A)
++NOSE_UP_DEG = -10.0                                       # предел: при −11° задние колени уходят за −130°
++FACE_WAIT_S, FACE_HOLD_S = 3.0, 6.0                       # ждать лицо с поднятым носом (0,5 с подъём + ~12 кадров) / смотреть на него
++FACE_STEP, FACE_STOPS = 45.0, 8                           # с 0,9 м лицо в кадре только в ±23° от носа: реже нельзя
++FACE_SETTLE_S, FACE_AIM, FACE_AIMS = 1.5, 15.0, 2         # лицо сбоку больше чем на 15° — довернуться, не больше двух раз
+ FLAT_LIE_S = 2.0                                          # опуститься на 13 мм при 20 мм/с — 0,65 с, с запасом
+ 
+ 
++ONCE = ("turn", "face", "peek")
++
++
+ class Behavior:
+     def __init__(self, now: float = 0.0):
+         self.goal, self.state = "idle", "idle"
+@@ -53,15 +64,20 @@ class Behavior:
+ 
+     # ---------- управление ----------
+     def request(self, goal: str, now: float, **data) -> None:
+-        if self.flat:
++        if self.flat or (goal == "peek" and self.state != "idle"):
+             return
+-        self.goal = "idle" if goal == "turn" else goal       # поворот — разовое действие: после края возвращаемся в покой
++        self.goal = "idle" if goal in ONCE else goal         # разовое действие: после края возвращаемся в покой
+         self.retries = 0
+         self.on_axis = False
+         self._begin(goal, now, **data)
+ 
+     def _begin(self, goal: str, now: float, **data) -> None:
+-        start = {"look": "look", "hand": "hand", "home": "home_search", "idle": "idle", "turn": "turn"}
++        start = {"look": "look", "hand": "hand", "home": "home_search", "idle": "idle", "turn": "turn", "peek": "face_up",
++                 "face": "face_turn" if "deg" in data else "face_up"}
++        if goal == "peek":
++            data["still"] = True
++        if goal == "face":
++            data["scan"] = "deg" not in data
+         self._go(start[goal], now, **data)
+ 
+     def _go(self, state: str, now: float, **data) -> None:
+@@ -82,6 +98,8 @@ class Behavior:
+         v, pose = STATES[self.state](self, tel, events, vision or {}, now)
+         if pose == "relax":
+             return {"v": v, "pose": "lie", "state": self.state, "relax": True}
++        if pose == "nose_up":
++            return {"v": v, "pose": "stand", "state": self.state, "pitch": NOSE_UP_DEG}
+         return {"v": v, "pose": pose, "state": self.state}
+ 
+     def _interrupts(self, tel: dict, events: list[str], now: float) -> None:
+@@ -133,6 +151,36 @@ class Behavior:
+             return STILL, "stand"
+         return turn, "stand"
+ 
++    def _face_turn(self, tel, events, vision, now):
++        """Нос опущен, повернуться на data["deg"], потом поднять нос."""
++        d = self.data
++        turn = self.turn_to(d["h0"] + short_way(d["deg"]), LOOK_RATE)
++        if turn is not None:
++            return turn, "stand"
++        self._go("face_up", now, scan=d.get("scan", False), stop=d.get("stop", 0), aims=d.get("aims", 0))
++        return STILL, "nose_up"
++
++    def _face_up(self, tel, events, vision, now):
++        """Нос поднят. Лицо видно — смотреть на него FACE_HOLD_S (сбоку — сперва довернуться); нет — следующая остановка."""
++        d, face, up = self.data, vision.get("face"), now - self.t0
++        if face:
++            d.setdefault("seen", now)
++            b, aims = face["bearing_deg"], d.get("aims", 0)
++            if abs(b) > FACE_AIM and aims < FACE_AIMS and not d.get("still") and up >= FACE_SETTLE_S:
++                self._go("face_turn", now, deg=b, aims=aims + 1)
++                return STILL, "stand"
++        if "seen" in d:
++            done = now - d["seen"] >= FACE_HOLD_S
++        else:
++            done = up >= FACE_WAIT_S
++            if done and d.get("scan") and d.get("stop", 0) + 1 < FACE_STOPS:
++                self._go("face_turn", now, deg=FACE_STEP, scan=True, stop=d.get("stop", 0) + 1)
++                return STILL, "stand"
++        if done:
++            self._go("idle", now)
++            return STILL, "stand"
++        return STILL, "nose_up"
++
+     def _hand(self, tel, events, vision, now):
+         vision = vision.get("hand")
+         if vision is None:
+@@ -413,7 +461,8 @@ def away_from(far) -> tuple:
+     return (vx, vy, 0)
+ 
+ 
+-STATES = {"idle": Behavior._idle, "look": Behavior._look, "turn": Behavior._turn, "hand": Behavior._hand, "at_hand": Behavior._at_hand,
++STATES = {"idle": Behavior._idle, "look": Behavior._look, "turn": Behavior._turn,
++          "face_turn": Behavior._face_turn, "face_up": Behavior._face_up, "hand": Behavior._hand, "at_hand": Behavior._at_hand,
+           "edge": Behavior._edge, "lifted": Behavior._lifted, "home_search": Behavior._home_search,
+           "home_face": Behavior._home_face, "home_axis": Behavior._home_axis, "home_center": Behavior._home_center, "home_approach": Behavior._home_approach, "home_back": Behavior._home_back,
+           "home_lie": Behavior._home_lie, "home_retry": Behavior._home_retry, "docked": Behavior._docked,
+diff --git a/код/голова/harvey_head/body.py b/код/голова/harvey_head/body.py
+index 6cfc1fd..d3116d3 100644
+--- a/код/голова/harvey_head/body.py
++++ b/код/голова/harvey_head/body.py
+@@ -11,6 +11,7 @@ from . import servos
+ HZ = 50
+ CAL_AFTER_S = 1.5
+ RELAX_EVERY_S = 1.0
++FACE_FRESH_S = 0.6                                         # лицо, найденное на ПК, — «сейчас» столько секунд (кадры идут 5 раз в секунду)
+ 
+ 
+ class Body:
+@@ -24,6 +25,7 @@ class Body:
+         self.t_first_tel: float | None = None
+         self.calibrated = False
+         self.t_relax = -1e9
++        self.face: tuple[float, float] | None = None       # (азимут °, когда) — лицо, которое видит ПК
+ 
+     def on_spine(self, msg: dict, now: float) -> None:
+         if msg.get("t") == "tel":
+@@ -36,13 +38,22 @@ class Body:
+     def request(self, goal: str, now: float, **data) -> None:
+         self.behavior.request(goal, now, **data)
+ 
++    def see_face(self, bearing_deg: float, now: float) -> None:
++        """ПК видит лицо под этим азимутом (+ — налево)."""
++        self.face = (bearing_deg, now)
++
++    def _vision(self, now: float) -> dict:
++        seen = (self.vision(now) if self.vision else None) or {}
++        if self.face and now - self.face[1] <= FACE_FRESH_S:
++            return dict(seen, face={"bearing_deg": self.face[0]})
++        return seen
++
+     def tick(self, now: float) -> dict | None:
+         """Раз в period: команда поведения → углы → `j`. До первой телеметрии RP2350 молчим: он ещё не готов."""
+         if self.t_first_tel is None or now - self.t_last < self.period - 1e-9:
+             return None
+         dt, self.t_last = now - self.t_last, now
+-        seen = self.vision(now) if self.vision else {}
+-        cmd = self.behavior.update(self.tel, self.events, seen, now)
++        cmd = self.behavior.update(self.tel, self.events, self._vision(now), now)
+         self.events = []
+         angles = self.gait.step(cmd, min(dt, 2 * self.period))
+         if cmd.get("relax"):                                # поведение просит отпустить приводы: цели суставов не шлём
+@@ -51,7 +62,7 @@ class Body:
+                 self.t_relax = now
+             return cmd
+         self.spine.send(servos.message(angles, self.gait.velocity(), self.cal))
+-        if not self.calibrated and now - self.t_first_tel >= CAL_AFTER_S:
++        if not self.calibrated and now - self.t_first_tel >= CAL_AFTER_S and not self.gait.pitch:   # с поднятым носом расстояние до стола не то
+             self.spine.send({"t": "cal"})
+             self.calibrated = True
+         return cmd
+diff --git a/код/голова/harvey_head/gait.py b/код/голова/harvey_head/gait.py
+index 72f7d1f..532fbf7 100644
+--- a/код/голова/harvey_head/gait.py
++++ b/код/голова/harvey_head/gait.py
+@@ -5,6 +5,8 @@
+ походку (код/симуляция/мини/harvey_mini.py), поэтому её проверки — проверки этого кода.
+ Скорость меняется плавно (разгон 0,8 м/с² и 0,8 рад/с²), шаг — две тройки ног по очереди, подъём стопы 12 мм
+ (при 15 мм колено уходило до −133° при пределе −130°).
++Наклон корпуса ("pitch" в команде, °, + — нос вниз) меняется плавно и только стоя: сначала остановиться, потом
++наклониться, а перед шагом сначала выровняться — у наклонённого корпуса передние датчики края не достают до стола.
+ Нули и направления приводов — как суставы в симуляции (предварительно: задаются при сборке).
+ """
+ from __future__ import annotations
+@@ -15,6 +17,8 @@ from dataclasses import dataclass
+ from pathlib import Path
+ 
+ TRIPOD_A = ("RF", "LM", "RB")
++PITCH_RATE = 20.0                 # °/с: нос вверх на 10° — за 0,5 с
++LEVEL_DEG = 0.5                   # корпус ровный — можно шагать
+ GEOMETRY = Path(__file__).absolute().parent / "mini_geometry.json"
+ 
+ 
+@@ -96,6 +100,7 @@ class Gait:
+         self.t_half, self.lift, self.accel, self.turn_accel, self.lie_rate = t_half, lift, accel, turn_accel, lie_rate
+         self.vel = [0.0, 0.0, 0.0]                  # мм/с, мм/с, рад/с
+         self.phase, self.dz = 0.0, 0.0
++        self.pitch = 0.0                            # наклон корпуса, ° (+ — нос вниз)
+ 
+     def accelerate(self, target, dt: float) -> None:
+         """target — (мм/с, мм/с, рад/с)."""
+@@ -120,10 +125,12 @@ class Gait:
+     def step(self, cmd: dict, dt: float) -> dict:
+         """Команда поведения → углы всех 28 суставов, рад."""
+         vx, vy, wz = cmd.get("v", (0, 0, 0))
+-        self.accelerate((vx, vy, math.radians(wz)), dt)
+-        target = self.geo.rest_drop if cmd.get("pose") == "lie" else 0.0
++        lie = cmd.get("pose") == "lie"
++        level = self._lean(0.0 if lie else cmd.get("pitch", 0.0), dt)
++        self.accelerate((vx, vy, math.radians(wz)) if level else (0.0, 0.0, 0.0), dt)
++        target = self.geo.rest_drop if lie else 0.0
+         self.dz += max(-self.lie_rate * dt, min(self.lie_rate * dt, target - self.dz))
+-        out = self.legs(dt, self.dz, math.radians(cmd.get("pitch", 0.0)))
++        out = self.legs(dt, self.dz, math.radians(self.pitch))
+         for s in "LR":
+             for j, a in zip("ype", self.geo.tuck_deg):
+                 out[f"{s}_{j}"] = math.radians(a)
+@@ -131,6 +138,12 @@ class Gait:
+             out[f"{s}_s"] = 0.0
+         return out
+ 
++    def _lean(self, want: float, dt: float) -> bool:
++        """Плавно к наклону want (°); на ходу не наклоняемся. True — корпус ровный и таким останется: можно шагать."""
++        goal = 0.0 if self.moving() else want
++        self.pitch += max(-PITCH_RATE * dt, min(PITCH_RATE * dt, goal - self.pitch))
++        return want == 0.0 and abs(self.pitch) < LEVEL_DEG
++
+     def velocity(self) -> tuple:
+         """Скорость корпуса, как её шлют в RP2350 (мм/с, мм/с, °/с)."""
+         return self.vel[0], self.vel[1], math.degrees(self.vel[2])
+diff --git a/код/голова/harvey_head/head.py b/код/голова/harvey_head/head.py
+index 69cd488..89b91ac 100644
+--- a/код/голова/harvey_head/head.py
++++ b/код/голова/harvey_head/head.py
+@@ -68,10 +68,14 @@ class Head:
+             self.mood.emote(msg.get("name", "neutral"), float(msg.get("s", 2.0)), now)
+         elif t == "look":
+             self.anim.look_at(float(msg.get("x", 0)), float(msg.get("y", 0)))
++            if "az" in msg and self.body is not None:            # ПК видит лицо: азимут нужен цели «face»
++                self.body.see_face(float(msg["az"]), now)
+         elif t == "goal" and self.body is not None:
+             self.body.request(msg.get("goal", "idle"), now)
+         elif t == "turn" and self.body is not None:
+             self.body.request("turn", now, deg=float(msg.get("deg", 0)))
++        elif t == "face" and self.body is not None:
++            self.body.request("face", now, deg=float(msg.get("deg", 0)))
+         elif t == "play" and self.audio is not None:
+             self.audio.play(msg["path"])
+         elif t in FORWARD_TO_SPINE:
+diff --git a/код/голова/tests/test_face_up.py b/код/голова/tests/test_face_up.py
+new file mode 100644
+index 0000000..7e9c89c
+--- /dev/null
++++ b/код/голова/tests/test_face_up.py
+@@ -0,0 +1,187 @@
++"""«Приподнять нос, посмотреть на человека»: наклон ногами в пределах суставов, порядок движений, край и калибровка."""
++import math
++
++import pytest
++
++from harvey_head import behavior as bh
++from harvey_head import gait as g
++from harvey_head.behavior import Behavior
++from harvey_head.body import Body
++from harvey_head.head import Head
++from test_behavior import Run, tel
++
++LIMITS = {"c": (-20, 20), "f": (-45, 85), "k": (-130, -60)}                # CAD, mini_geometry.json limits_deg
++NEW_MOUNTS = {"RF": (45, -51, -50), "RM": (0, -44, -90), "RB": (-42, -38, -135),
++              "LF": (45, 51, 50), "LM": (0, 44, 90), "LB": (-42, 38, 135)}   # ноги под C036
++GEO = g.load()
++NEW = g.Geometry(GEO.cox, GEO.fem, GEO.tib, GEO.foot_r, NEW_MOUNTS, GEO.stance_deg, GEO.tuck_deg, GEO.rest_drop)
++UP = {"v": (0, 0, 0), "pose": "stand", "pitch": bh.NOSE_UP_DEG}
++WALK = {"v": (40, 0, 0), "pose": "stand"}
++
++
++# ---------- походка ----------
++@pytest.mark.parametrize("geo", [GEO, NEW], ids=["в проекте", "C036"])
++def test_nose_up_keeps_every_leg_joint_inside_its_limits(geo):
++    gait = g.Gait(geo)
++    for _ in range(100):
++        out = gait.step(UP, 0.02)
++        for name, a in out.items():
++            if name[:2] in ("LF", "LM", "LB", "RF", "RM", "RB"):
++                lo, hi = LIMITS[name[-1]]
++                assert lo <= math.degrees(a) <= hi, name
++    assert gait.pitch == bh.NOSE_UP_DEG
++    assert out["LF_k"] > out["LB_k"]                                        # перёд поднят, зад опущен
++
++
++def test_nose_rises_smoothly_in_half_a_second():
++    gait, seen = g.Gait(GEO), []
++    for _ in range(40):
++        gait.step(UP, 0.02)
++        seen.append(gait.pitch)
++    assert max(a - b for a, b in zip([0.0] + seen, seen)) <= g.PITCH_RATE * 0.02 + 1e-9
++    assert seen[20] > bh.NOSE_UP_DEG and seen[26] == bh.NOSE_UP_DEG
++
++
++def test_levels_before_the_first_step():
++    gait = g.Gait(GEO)
++    for _ in range(50):
++        gait.step(UP, 0.02)
++    while abs(gait.pitch) >= g.LEVEL_DEG:
++        assert gait.velocity() == (0, 0, 0)
++        gait.step(WALK, 0.02)
++    for _ in range(50):
++        gait.step(WALK, 0.02)
++    assert gait.velocity()[0] == pytest.approx(40) and gait.pitch == 0
++
++
++def test_stops_before_leaning():
++    gait = g.Gait(GEO)
++    for _ in range(50):
++        gait.step(WALK, 0.02)
++    while gait.moving():
++        gait.step(UP, 0.02)
++        assert gait.pitch == 0 or not gait.moving()
++    for _ in range(50):
++        gait.step(UP, 0.02)
++    assert gait.pitch == bh.NOSE_UP_DEG
++
++
++def test_lying_down_is_always_level():
++    gait = g.Gait(GEO)
++    for _ in range(50):
++        gait.step({"v": (0, 0, 0), "pose": "lie", "pitch": -10}, 0.02)
++    assert gait.pitch == 0
++
++
++# ---------- поведение ----------
++def at(world_deg, width=23):
++    """Лицо в направлении world_deg: видно, когда нос поднят и оно в поле камеры."""
++    def vision(r):
++        b = bh.short_way(world_deg - r.heading)
++        up = r.cmds and "pitch" in r.cmds[-1]
++        return {"face": {"bearing_deg": b}} if up and abs(b) < width else {}
++    return vision
++
++
++def test_face_in_a_known_direction_turn_then_raise_then_hold_then_idle():
++    r = Run()
++    r.b.request("face", 0.0, deg=40.0)
++    r.go(0.5, vision=at(40))
++    assert r.b.state == "face_turn" and "pitch" not in r.cmds[-1]
++    assert r.until("face_up", vision=at(40)) == "face_up" and r.heading == pytest.approx(40, abs=2)
++    t = r.t
++    r.go(1.0, vision=at(40))
++    assert r.cmds[-1]["pitch"] == -10 and r.cmds[-1]["v"] == (0, 0, 0)
++    assert r.until("idle", vision=at(40)) == "idle" and bh.FACE_HOLD_S <= r.t - t <= bh.FACE_HOLD_S + 1
++    assert "pitch" not in r.go(0.1)
++
++
++def test_search_stops_at_the_face_and_turns_to_it():
++    r = Run()
++    r.b.request("face", 0.0)
++    r.until("idle", limit=60, vision=at(150))
++    assert r.b.state == "idle" and bh.short_way(r.heading - 150) == pytest.approx(0, abs=bh.FACE_AIM)
++    assert all(c["v"] == (0, 0, 0) for c in r.cmds if "pitch" in c)        # с поднятым носом не шагает
++
++
++def test_search_without_anyone_makes_one_circle_and_ends():
++    r = Run()
++    r.b.request("face", 0.0)
++    assert r.until("idle", limit=60) == "idle"
++    assert r.heading == pytest.approx(315, abs=5) and r.t < 45
++
++
++def test_peek_never_turns_and_only_from_idle():
++    r = Run()
++    r.b.request("peek", 0.0)
++    r.go(0.1, vision=at(40))
++    assert r.b.state == "face_up"
++    r.until("idle", vision=at(40))
++    assert r.heading == 0
++    r.b.request("home", r.t)
++    r.b.request("peek", r.t)
++    assert r.b.goal == "home" and r.b.state == "home_search"
++
++
++@pytest.mark.parametrize("event,state", [("lifted", "lifted"), ("bat_critical", "flat"), ("bat_low", "home_search")])
++def test_important_events_interrupt_and_lower_the_nose(event, state):
++    r = Run()
++    r.b.request("peek", 0.0)
++    r.go(1.0)
++    cmd = r.go(0.05, events=lambda _: [event])
++    assert r.b.state == state and "pitch" not in cmd
++
++
++def test_edge_during_the_search_ends_in_idle_not_in_another_search():
++    r = Run()
++    r.b.request("face", 0.0)
++    r.until("face_turn")
++    r.go(0.05, telem=lambda _: tel(far=(1, 1, 0, 0, 0, 0)), events=lambda _: ["edge"])
++    assert r.b.state == "edge"
++    assert r.until("idle") == "idle"
++
++
++# ---------- тело и голова ----------
++class Spine:
++    def __init__(self):
++        self.sent = []
++
++    def send(self, msg):
++        self.sent.append(msg)
++
++    def poll(self, now):
++        return []
++
++
++def body():
++    b = Body(Spine(), Behavior(), g.Gait(GEO))
++    b.on_spine(dict(tel(), gyr=[0, 0, 0]), 0.0)
++    return b
++
++
++def run(b, t0, sec):
++    for i in range(round(sec * 50)):
++        b.tick(t0 + (i + 1) * 0.02)
++    return t0 + sec
++
++
++def test_table_distance_is_not_calibrated_with_the_nose_up():
++    b = body()
++    b.request("peek", 0.0)
++    t = run(b, 0.0, 2.5)
++    assert {"t": "cal"} not in b.spine.sent and b.gait.pitch < 0
++    run(b, t, 3.0)
++    assert b.spine.sent.count({"t": "cal"}) == 1
++
++
++def test_brain_face_messages_reach_the_behaviour_and_go_stale():
++    b = body()
++    h = Head(b.spine, body=b)
++    h.on_brain({"t": "face", "deg": 30}, 0.0)
++    assert b.behavior.state == "face_turn" and b.behavior.data["deg"] == 30
++    h.on_brain({"t": "goal", "goal": "face"}, 0.0)
++    assert b.behavior.state == "face_up" and b.behavior.data["scan"]
++    h.on_brain({"t": "look", "x": 0.1, "y": 0.2, "az": -12.0}, 1.0)
++    assert b._vision(1.5) == {"face": {"bearing_deg": -12.0}} and b._vision(2.0) == {}
++    h.on_brain({"t": "look", "x": 0.0, "y": 0.0}, 3.0)                      # лицо пропало — азимута нет
++    assert b._vision(3.0) == {}
+diff --git a/код/мозг/README.md b/код/мозг/README.md
+index 1a06ddd..4dbe49a 100644
+--- a/код/мозг/README.md
++++ b/код/мозг/README.md
+@@ -36,17 +36,26 @@ python -m harvey_brain --head-audio [--media-port 8766] [--models PATH]
+ Слушают микрофоны головы, говорит её динамик; распознавание, LLM и голос Piper остаются на ПК. Мозг печатает «Жду голову…», пока она не подключилась. Второе TCP-соединение, порт 8766 (брандмауэр Windows порт разрешить самому), двоичные кадры (формат — `код/голова/harvey_head/media.py`); команды на 8765 не меняются. `MediaServer` (`media_server.py`): `audio` (PCM int16 16 кГц, кадры по 20 мс; очередь до 10 с, старое выбрасывается), `latest_frame()` (время приёма и JPEG камеры), `request_video(on, fps)` (видео по умолчанию выключено), `send_speech(pcm, rate)`, `head_speaking`, `connected`. `RemoteMicListener` и `RemoteSpeaker` (`speech.py`) — те же VAD, GigaAM и Piper, что у `--mic`; полудуплекс делает голова (микрофон молчит, пока она говорит, и 0,3 с после). Железо в тестах не открывается: ни микрофон, ни динамик, ни камера. Живая проверка — на стенде (см. README головы).
+ 
+ ## Зрение: лица (`--vision head|webcam|off`)
+-Харви находит лицо в кадре и следит за ним глазами. Кто это — не узнаёт, только «есть лицо». `vision.py`: детектор YuNet (`cv2.FaceDetectorYN`, порог 0,8), чистая геометрия и `Watcher`.
++Харви находит лицо в кадре и следит за ним глазами. Кто это — см. «Узнавание» ниже. `vision.py`: детектор YuNet (`cv2.FaceDetectorYN`, порог 0,8), чистая геометрия и `Watcher`.
+ - Окружение: `opencv-python-headless==5.0.0.93` (`requirements.txt`). Модель — вне репозитория: `~/.harvey/models/vision/face_detection_yunet_2023mar.onnx` (папка моделей та же: `--models` / `HARVEY_MODELS`, путь ASCII). Тестовые картинки там же в `vision/test/` (`messi5.jpg` — одно лицо, `fruits.jpg` — лиц нет); тесты с моделью пропускаются, если файлов нет.
+ - `--vision head` (по умолчанию вместе с `--head-audio`): кадры камеры головы (`MediaServer.latest_frame()`, серый JPEG 1280 × 720); при подключении мозг просит `request_video(True, 5)`. Кадр старше 1 с не считается — голова отключилась, значит лица «сейчас» нет. `--vision webcam`: камера ноутбука (`cv2.VideoCapture(0)`) — проверяет пользователь сам, в тестах камера не открывается. Модели нет: у `--vision` без явной просьбы зрение молча выключается (сообщение в консоли), с явной — выход с кодом 2.
+ - Цикл 5 раз в секунду: кадр -> лица -> `Watcher`. Следит за самым крупным лицом; глазам идёт `{"t":"look","x","y"}` (x вправо, y вверх, в [-1, 1]), не чаще 5 раз в секунду, сглаженно; мигание лица в 1–2 кадра не в счёт: «пропало» только после 3 с без лица (тогда один `look` 0, 0).
+ - «Привет!» (с именем из памяти — «Привет, Аня!») — когда лицо появилось, а прошлый раз его видели ≥ 10 минут назад или никогда; обычный ответ (голос, глаза `happy`).
+-- «Харви, посмотри на меня», когда лицо видно: голове `{"t":"turn","deg":азимут лица}` и ответ «Смотрю на тебя!»; голова поворачивается корпусом на месте по гироскопу (цель `turn`, короткой дорогой, потом покой). Лица не видно — осмотреться (`look`), как раньше. Знаки углов как у метки станции: + — налево, лицо в правой половине кадра — минус.
++- «Харви, посмотри на меня»: лицо видно — голове `{"t":"face","deg":азимут лица}` и ответ «Смотрю на тебя!» (повернуться на месте и приподнять нос); не видно — цель `face` (искать лицо по кругу с поднятым носом); зрение выключено — осмотреться (`look`). Знаки углов как у метки станции: + — налево, лицо в правой половине кадра — минус.
+ - Камера Wide и её смещение от центра корпуса (66 мм) — ПРЕДВАРИТЕЛЬНО: точность азимута проверить на роботе (калибровка камеры — см. `dock_tag.py`).
+ 
++## Узнавание: кто передо мной (`faceid.py`)
++SFace (`cv2.FaceRecognizerSF`, 38,7 МБ, на процессоре) сравнивает лицо со снимками из `~/.harvey/faces/<имя>/` (другая папка — `--home` / `HARVEY_HOME`). Имя папки — то, что Харви произносит.
++- Снимки — личные данные: лежат только на этом компьютере вне репозитория, признаки считаются при запуске и на диск не пишутся, в сеть не уходят. Забыть человека — удалить его папку и перезапустить мозг («забудь всё обо мне» снимки НЕ трогает).
++- Нужно 5–10 снимков: прямо, вполоборота, снизу (Харви смотрит со стола), при разном свете; на снимке один человек; JPG или PNG, не HEIC. Проверить: `python -m harvey_brain.faceid` — какие не подошли и похожи ли снимки друг на друга.
++- Решение — по нескольким кадрам: имя — 4 совпадения из последних 12, «незнакомый» — 10 несовпадений. Порог сходства 0,363 — из описания SFace, на камере Харви НЕ проверен. Лицо уже 50 пикселей не сравнивается.
++- «Привет, <имя>!» — только по лицу; незнакомому — «Привет!» без имени. «Давно не виделись» (10 минут) считается для каждого отдельно.
++- «Харви, ты меня узнаёшь?» — «Узнаю! Это …», «Вижу лицо, но не узнаю» или «Не вижу твоего лица». С Харви заговорили, а лица не видно — он приподнимает нос (`peek`), не чаще раза в минуту.
++- Нет модели или снимков — всё работает, как раньше, без имён. Это не защита: фотография или похожий человек могут обмануть.
++
+ ## Что понимает
+ - Без слова «Харви» (харви, харвей, harvey, wake up Harvey) Харви молчит; после ответа 8 с слушает без него.
+-- Быстрые команды (без LLM): «домой / на зарядку» -> home; «посмотри на меня» -> look; «иди ко мне / к руке» -> hand; «стоп / отдыхай» -> idle.
++- Быстрые команды (без LLM): «домой / на зарядку» -> home; «посмотри на меня» -> face; «иди ко мне / к руке» -> hand; «стоп / отдыхай» -> idle.
+ - Помощник (без LLM и интернета, `assistant.py`): «который час», «какое сегодня число»; «таймер на десять минут» (без длительности спросит «На сколько поставить таймер?» — отвечать можно без «Харви», 30 с), «засеки полторы минуты»; «напомни через полчаса выключить чайник», «напомни в 18:30 / в 7 вечера позвонить маме» (если время уже прошло — завтра); «сколько осталось», «отмени таймер» (ближайший), «отмени все таймеры»; «меня зовут Аня», «как меня зовут», «запомни, что я люблю чай», «что ты обо мне знаешь», «забудь всё обо мне». Числа — словами и цифрами (`numbers.py`: «двадцать пять минут», «пару минут», «полтора часа»).
+ - Сработавший таймер или напоминание Харви произносит сам, даже если «спит» («Динь! Прошла 1 минута.», «Напоминаю: позвонить маме.»), после этого 8 с слушает без «Харви». Выключали Харви — при запуске напоминание, время которого прошло, говорится как «Пока меня не было: …» и один раз.
+ - Остальное — LLM; ответ JSON `{say, emote, goal}`, говорит не больше 2 предложений / 300 символов. Ollama молчит — «Ой, я задумался и потерял мысль.».
+@@ -57,7 +66,7 @@ python -m harvey_brain --head-audio [--media-port 8766] [--models PATH]
+ 
+ ## Протокол с головой
+ TCP, порт 8765, одна строка — один JSON (формат `код/прошивка/rp2350/link.py`). Голова (`harvey_head.links.BrainLink`) подключается сама.
+-Мозг -> голова: `{"t":"emote","name":"happy","s":3.0}`, `{"t":"goal","goal":"home"}` (look, hand, home, idle), `{"t":"look","x":0.3,"y":0.1}` (куда смотреть глазам), `{"t":"turn","deg":-20}` (повернуться на месте на угол, + — налево).
++Мозг -> голова: `{"t":"emote","name":"happy","s":3.0}`, `{"t":"goal","goal":"home"}` (look, face, peek, hand, home, idle), `{"t":"look","x":0.3,"y":0.1,"az":-12}` (куда смотреть глазам; `az` — азимут лица, если его видно), `{"t":"face","deg":-20}` (повернуться на угол, + — налево, и посмотреть в лицо).
+ Голова -> мозг: `{"t":"ev","ev":"lifted|docked|bat_low"}`.
+ 
+ ## Модели: облако и запасная
+diff --git a/код/мозг/get_models.py b/код/мозг/get_models.py
+index 051c9bb..eb41408 100644
+--- a/код/мозг/get_models.py
++++ b/код/мозг/get_models.py
+@@ -1,5 +1,6 @@
+ """Скачивает модели речи и зрения в папку моделей (по умолчанию ~/.harvey/models): python get_models.py [--models PATH]"""
+ import argparse
++import hashlib
+ import os
+ import shutil
+ import sys
+@@ -18,6 +19,7 @@ BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+ class Asset:
+     name: str  # имя файла или папки в папке моделей
+     url: str
++    sha256: str = ""  # контрольная сумма из официального репозитория; пусто — не проверяется
+     min_bytes: int = 0  # меньше — не модель (например, указатель Git LFS вместо файла)
+ 
+     def dest(self, models_dir) -> Path:
+@@ -31,12 +33,17 @@ class Asset:
+ YUNET_URL = ("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/"
+              "face_detection_yunet_2023mar.onnx")      # opencv_zoo, Apache-2.0, ~232 КБ
+ 
++SFACE_URL = ("https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/"
++             "face_recognition_sface_2021dec.onnx")     # opencv_zoo, Apache-2.0, 38,7 МБ; сумма — из указателя Git LFS
++SFACE_SHA256 = "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
++
+ ASSETS = (
+     Asset("silero_vad.onnx", f"{BASE}/asr-models/silero_vad.onnx"),
+     Asset("sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19",
+           f"{BASE}/asr-models/sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19.tar.bz2"),
+     Asset("vits-piper-ru_RU-dmitri-medium", f"{BASE}/tts-models/vits-piper-ru_RU-dmitri-medium.tar.bz2"),
+     Asset("vision/face_detection_yunet_2023mar.onnx", YUNET_URL, min_bytes=100_000),
++    Asset("vision/face_recognition_sface_2021dec.onnx", SFACE_URL, sha256=SFACE_SHA256, min_bytes=30_000_000),
+ )
+ 
+ 
+@@ -55,6 +62,8 @@ def fetch(asset: Asset, models_dir) -> None:
+         if part.stat().st_size < asset.min_bytes:
+             raise OSError(f"{asset.name}: скачано {part.stat().st_size} байт — это не модель, а указатель Git LFS "
+                           f"или страница ошибки; нужна ссылка media.githubusercontent.com ({asset.url})")
++        if asset.sha256 and hashlib.sha256(part.read_bytes()).hexdigest() != asset.sha256:
++            raise OSError(f"{asset.name}: контрольная сумма не совпала с опубликованной — файл не сохранён")
+         if asset.is_archive:
+             with tarfile.open(part) as tar:
+                 tar.extractall(models_dir, filter="data")
+diff --git a/код/мозг/harvey_brain/__main__.py b/код/мозг/harvey_brain/__main__.py
+index 2f6bb5c..1147e79 100644
+--- a/код/мозг/harvey_brain/__main__.py
++++ b/код/мозг/harvey_brain/__main__.py
+@@ -7,8 +7,9 @@ import time
+ from pathlib import Path
+ 
+ from .assistant import Assistant
+-from .dialog import Dialog
+ from .cloud import KEY_VARIABLE, SETTINGS_FILE, BackupChat, YandexChat, cloud_settings
++from .dialog import Dialog, recognized
++from .faceid import Recognizer, SFace, load_people
+ from .llm import OllamaChat
+ from .memory import Memory, resolve_home
+ from .reply import Reply, to_head
+@@ -21,6 +22,7 @@ from .speech import (HalfDuplexSpeaker, MicListener, ModelsPathError, PiperSpeak
+ DEFAULT_MODEL = "qwen3.5:9b"          # запасная, на этом ПК
+ CLOUD_MODEL = "qwen4-35b-a3b"          # основная, Yandex AI Studio
+ VISION_MODEL = Path("vision") / "face_detection_yunet_2023mar.onnx"      # в папке моделей
++RECOGNITION_MODEL = Path("vision") / "face_recognition_sface_2021dec.onnx"
+ VISION_FPS = 5
+ VISION_MODES = ("head", "webcam", "off")
+ 
+@@ -81,8 +83,11 @@ async def watch_faces(sight, watcher: Watcher, server, out, speaker, name_fn, cl
+         faces, k, size = await loop.run_in_executor(None, sight.look)
+         for msg in watcher.update(faces, clock(), k, size):
+             server and server.send(msg)
+-        if watcher.take_greeting():
+-            await deliver(greeting(name_fn()), server, out, speaker)
++        answer = watcher.take_answer(clock())
++        if answer is not None:
++            await deliver(recognized(answer), server, out, speaker)
++        elif watcher.take_greeting():                        # узнаём лица — имя только по лицу, не из памяти
++            await deliver(greeting(watcher.person if watcher.recognizes else name_fn()), server, out, speaker)
+         await asyncio.sleep(period_s)
+ 
+ 
+@@ -152,7 +157,7 @@ async def shut_down(background, parts, servers) -> None:
+ 
+ async def run(args, input_fn, server, llm, out, listener=None, speaker=None, assistant=None,
+               clock=time.time, poll_s=0.5, media=None, sight=None, vision_s=0.2) -> None:
+-    watcher = Watcher() if sight else None
++    watcher = Watcher(recognizes=getattr(sight, "recognizer", None) is not None) if sight else None
+     dialog = Dialog(llm, assistant, wall_fn=clock, watcher=watcher)
+     if server:
+         await server.start()
+@@ -215,6 +220,23 @@ def build_voice(args, listener, speaker, media=None):
+     return listener, HalfDuplexSpeaker(speaker, listener) if listener else speaker
+ 
+ 
++def build_recognizer(args, models, finder, out):
++    """Узнавание по снимкам из <память Харви>/faces/<имя>/ или None, если нет модели или снимков (Харви просто видит лица)."""
++    folder = resolve_home(args.home, os.environ, Path.home()) / "faces"
++    if not any(folder.glob("*/*")):
++        out(f"Никого не узнаю: нет снимков в {folder}{os.sep}<имя>")
++        return None
++    if not (models / RECOGNITION_MODEL).exists():
++        out(f"Никого не узнаю: нет модели {models / RECOGNITION_MODEL} (python get_models.py)")
++        return None
++    net = SFace(models / RECOGNITION_MODEL)
++    people, notes = load_people(folder, finder, net)
++    for note in notes:
++        out(f"Снимок пропущен. {note}")
++    out("Узнаю в лицо: " + ", ".join(people) if people else "Никого не узнаю: ни один снимок не подошёл")
++    return Recognizer(net, people) if people else None
++
++
+ def build_sight(args, media, sight, explicit: bool, out):
+     """Взгляд: подставленный снаружи, настоящий (модель YuNet из папки моделей) или None. Нет модели: просили
+     --vision сами — ошибка, иначе зрение просто выключается."""
+@@ -222,7 +244,8 @@ def build_sight(args, media, sight, explicit: bool, out):
+         return None
+     if sight:
+         return sight
+-    path = resolve_models_dir(args.models, os.environ, Path.home()) / VISION_MODEL
++    models = resolve_models_dir(args.models, os.environ, Path.home())
++    path = models / VISION_MODEL
+     if not path.exists():
+         text = f"Нет модели зрения: {path} (YuNet face_detection_yunet_2023mar.onnx, см. README)"
+         if explicit:
+@@ -230,8 +253,9 @@ def build_sight(args, media, sight, explicit: bool, out):
+         out(f"Зрение выключено. {text}")
+         args.vision = "off"
+         return None
+-    frames = HeadFrames(media) if args.vision == "head" else WebcamFrames()
+-    return Sight(frames, FaceFinder(path))
++    finder = FaceFinder(path)
++    recognizer = build_recognizer(args, models, finder, out)
++    return Sight(HeadFrames(media) if args.vision == "head" else WebcamFrames(), finder, recognizer)
+ 
+ 
+ def pick_media(args, media):
+diff --git a/код/мозг/harvey_brain/commands.py b/код/мозг/harvey_brain/commands.py
+index 4d5ae9b..55b66a6 100644
+--- a/код/мозг/harvey_brain/commands.py
++++ b/код/мозг/harvey_brain/commands.py
+@@ -17,6 +17,14 @@ def quick_reply(text: str) -> Reply | None:
+             return Reply(reply.say, reply.emote, reply.goal)
+     return None
+ 
++_KNOW_ME = ("ты меня узнаешь", "ты узнаешь меня", "узнаешь меня", "ты меня узнал", "узнай меня", "кто перед тобой")
++
++
++def asks_who(text: str) -> bool:
++    """Спросил ли человек, узнаёт ли его Харви (текст — нормализованный)."""
++    return any(_has(text, p) for p in _KNOW_ME)
++
++
+ _ACTION_CUES = ("иди", "пойди", "подойди", "сходи", "вернись", "посмотри", "смотри", "взгляни", "повернись",
+                 "отдохни", "отдыхай", "ляг", "остановись", "стой", "домой", "зарядк*", "сюда", "ко мне")     # * — начало слова
+ 
+diff --git a/код/мозг/harvey_brain/dialog.py b/код/мозг/harvey_brain/dialog.py
+index 38c0208..2b0463a 100644
+--- a/код/мозг/harvey_brain/dialog.py
++++ b/код/мозг/harvey_brain/dialog.py
+@@ -1,7 +1,8 @@
+ """Диалог: сон/бодрствование, слово пробуждения, быстрые команды или LLM, события головы."""
+ import time
++from dataclasses import replace
+ 
+-from .commands import quick_reply, wants_action
++from .commands import asks_who, quick_reply, wants_action
+ from .reply import Reply
+ from .wake import normalize, split_wake
+ 
+@@ -11,6 +12,14 @@ EVENT_REPLIES = {
+     "bat_low": Reply("Я устал, пойду заряжаться.", "tired"),
+ }
+ EVENT_GAP_S = 20.0
++PEEK_GAP_S = 60.0                     # с Харви заговорили, а лица не видно: приподнять нос, но не чаще раза в минуту
++
++
++def recognized(person: str) -> Reply:
++    """Ответ на «ты меня узнаёшь?»: имя, "" — незнакомый, "?" — лица не видно."""
++    if person == "?":
++        return Reply("Не вижу твоего лица. Сядь напротив, чуть подальше.", "sad")
++    return Reply(f"Узнаю! Это {person}.", "love") if person else Reply("Вижу лицо, но не узнаю.", "curious")
+ 
+ 
+ class Dialog:
+@@ -19,6 +28,7 @@ class Dialog:
+         self.watcher = watcher                           # видит ли Харви лицо (vision.Watcher) — для «посмотри на меня»
+         self._awake_until = float("-inf")
+         self._last_event: dict[str, float] = {}
++        self._t_peek = float("-inf")
+ 
+     def awake(self, now: float) -> bool:
+         return now < self._awake_until
+@@ -35,26 +45,52 @@ class Dialog:
+             return None
+         reply = self._answer(rest) if rest or not woke else Reply("Да?", "curious")
+         self._awake_until = now + self.follow_s
+-        return reply
++        return self._peek(reply, now)
+ 
+     def _answer(self, rest: str) -> Reply:
+         quick = quick_reply(rest)
+         if quick:
+-            return self._face_the_person(quick)
++            return self._face_the_person(replace(quick, goal="face" if quick.goal == "look" else quick.goal))
++        if asks_who(rest):
++            return self._who()
+         local = self.assistant and self.assistant.handle(rest, self.wall_fn())
+         if local:
+             return local
+         reply = self.llm.ask(rest)
+         if not wants_action(rest):
+             reply.goal = None
+-        return reply
++        return self._face_the_person(reply)
+ 
+     def _face_the_person(self, reply: Reply) -> Reply:
+-        """«Посмотри на меня», когда лицо видно, — повернуться к нему корпусом, а не осматриваться."""
+-        bearing = self.watcher.bearing if self.watcher else None
+-        if reply.goal != "look" or bearing is None:
++        """Посмотреть в лицо: лицо видно — повернуться к нему и приподнять нос; не видно — искать его с поднятым носом;
++        зрения нет — просто осмотреться."""
++        if reply.goal != "face":
++            return reply
++        if not self.watcher:
++            return replace(reply, goal="look")
++        if self.watcher.bearing is None:
++            return reply
++        return Reply("Смотрю на тебя!", reply.emote, None, self.watcher.bearing)
++
++    def _who(self) -> Reply:
++        """«Ты меня узнаёшь?» — сразу, если уже ясно; иначе посмотреть, ответ придёт из watch_faces."""
++        if not self.watcher:
++            return Reply("Я сейчас ничего не вижу.", "sad")
++        if not self.watcher.recognizes:
++            return Reply("Пока нет: у меня нет твоих снимков.", "sad")
++        if self.watcher.person is not None:
++            return recognized(self.watcher.person)
++        self.watcher.ask()
++        return self._face_the_person(Reply("Сейчас посмотрю.", "curious", "face"))
++
++    def _peek(self, reply: Reply, now: float) -> Reply:
++        """Сидящего человека Харви видит только с поднятым носом: заговорили, а лица не видно — приподняться."""
++        w = self.watcher
++        if (not w or not w.recognizes or w.bearing is not None or reply.goal or reply.turn is not None
++                or now - self._t_peek < PEEK_GAP_S):
+             return reply
+-        return Reply("Смотрю на тебя!", reply.emote, None, bearing)
++        self._t_peek = now
++        return replace(reply, goal="peek")
+ 
+     def on_head(self, msg: dict, now: float) -> Reply | None:
+         name = msg.get("ev") if msg.get("t") == "ev" else None
+diff --git a/код/мозг/harvey_brain/faceid.py b/код/мозг/harvey_brain/faceid.py
+new file mode 100644
+index 0000000..974a85f
+--- /dev/null
++++ b/код/мозг/harvey_brain/faceid.py
+@@ -0,0 +1,160 @@
++"""Кто перед Харви: SFace (OpenCV FaceRecognizerSF) на процессоре, сравнение со снимками из ~/.harvey/faces/<имя>/.
++
++Снимки и всё, что из них посчитано, — личные данные: снимки лежат только на этом компьютере вне репозитория, признаки
++считаются при запуске и на диск не пишутся, в сеть ничего не уходит. Имя папки — имя, которое Харви произносит.
++Камера головы серая, поэтому снимки перед сравнением тоже переводятся в серые.
++
++Проверить снимки: python -m harvey_brain.faceid
++"""
++from __future__ import annotations
++
++import argparse
++import os
++import sys
++from collections import deque
++from pathlib import Path
++
++import cv2
++import numpy as np
++
++SAME_PERSON = 0.363                # косинусное сходство «один человек» из описания SFace (проверка на LFW)
++MIN_FACE_PX = 50                   # уже — не решаем: после выравнивания до 112 × 112 от лица ничего не остаётся
++PHOTO_SIDE = 1280                  # снимки телефона уменьшаются до кадра камеры головы
++PHOTO_TYPES = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
++UNREADABLE = (".heic", ".heif")
++MANY_FACES = 4                     # в кадре толпа — узнаём только самых крупных
++
++KNOWN_VOTES, UNKNOWN_VOTES, WINDOW = 4, 10, 12     # решение — по нескольким кадрам, а не по одному
++
++
++def _grey3(img: np.ndarray) -> np.ndarray:
++    grey = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
++    return cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
++
++
++class SFace:
++    """Лицо (строка YuNet: рамка и пять точек) -> единичный вектор признаков."""
++
++    def __init__(self, model_path: Path):
++        self._net = cv2.FaceRecognizerSF.create(str(model_path), "")
++
++    def feature(self, img: np.ndarray, row: np.ndarray) -> np.ndarray:
++        v = self._net.feature(self._net.alignCrop(_grey3(img), np.asarray(row, np.float32))).ravel().astype(float)
++        return v / (np.linalg.norm(v) or 1.0)
++
++
++def read_photo(path: Path) -> np.ndarray | None:
++    """Снимок (путь может быть русским, поворот из EXIF учтён), длинная сторона не больше PHOTO_SIDE."""
++    try:
++        img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
++    except (OSError, cv2.error):
++        return None
++    if img is None:
++        return None
++    k = PHOTO_SIDE / max(img.shape[:2])
++    return cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else img
++
++
++def load_people(folder: Path, finder, net) -> tuple[dict[str, np.ndarray], list[str]]:
++    """({имя: признаки снимков, по строке на снимок}, что со снимками не так). Негодный снимок пропускается."""
++    people, notes = {}, []
++    for person in sorted(p for p in Path(folder).glob("*") if p.is_dir()):
++        rows = []
++        for path in sorted(p for p in person.iterdir() if p.is_file()):
++            where = f"{person.name}/{path.name}"
++            if path.suffix.lower() in UNREADABLE:
++                notes.append(f"{where}: формат HEIC не читается, нужен JPG или PNG")
++                continue
++            if path.suffix.lower() not in PHOTO_TYPES:
++                continue
++            img = read_photo(path)
++            faces = finder.find(img) if img is not None else []
++            if img is None:
++                notes.append(f"{where}: файл не читается")
++            elif len(faces) != 1:
++                notes.append(f"{where}: лиц на снимке {len(faces)}, а нужно одно")
++            elif faces[0].w < MIN_FACE_PX:
++                notes.append(f"{where}: лицо слишком мелкое")
++            else:
++                rows.append(net.feature(img, faces[0].row))
++        if rows:
++            people[person.name] = np.array(rows)
++    return people, notes
++
++
++class Recognizer:
++    """Имена лиц одного кадра. Сходство с человеком — лучшее из сходств с его снимками."""
++
++    def __init__(self, net, people: dict[str, np.ndarray], threshold: float = SAME_PERSON):
++        self.net, self.people, self.threshold = net, people, threshold
++
++    def label(self, img: np.ndarray, faces: list) -> None:
++        """Записать в каждое лицо name: имя, "" — незнакомый, None — не разобрать (мелко)."""
++        for face in faces[:MANY_FACES]:
++            if face.w < MIN_FACE_PX or face.row is None:
++                continue
++            v = self.net.feature(img, face.row)
++            best, face.similarity = max(((n, float((m @ v).max())) for n, m in self.people.items()), key=lambda p: p[1])
++            face.name = best if face.similarity >= self.threshold else ""
++
++
++class Identity:
++    """Кто это — по последним кадрам: имя, "" — незнакомый, None — ещё не ясно. Один ошибочный кадр ничего не решает;
++    чтобы счесть человека незнакомым, кадров нужно больше, чем чтобы узнать: смазанное лицо на себя не похоже."""
++
++    def __init__(self):
++        self._votes: deque = deque(maxlen=WINDOW)
++        self.person: str | None = None
++
++    def reset(self) -> None:
++        self._votes.clear()
++        self.person = None
++
++    def add(self, name: str | None) -> None:
++        if name is None:
++            return
++        self._votes.append(name)
++        names = [v for v in self._votes if v]
++        top = max(set(names), key=names.count, default=None)
++        if top and names.count(top) >= KNOWN_VOTES and names.count(top) > len(names) / 2:
++            self.person = top
++        elif self._votes.count("") >= UNKNOWN_VOTES:
++            self.person = ""
++
++
++def main(argv=None, out=print) -> int:
++    """Проверка снимков: сколько годных, что не так и похожи ли они друг на друга."""
++    from .__main__ import RECOGNITION_MODEL, VISION_MODEL
++    from .memory import resolve_home
++    from .speech import ModelsPathError, resolve_models_dir
++    from .vision import FaceFinder
++    ap = argparse.ArgumentParser(prog="harvey_brain.faceid", description="Проверить снимки лиц для узнавания")
++    ap.add_argument("--models")
++    ap.add_argument("--home")
++    args = ap.parse_args(argv)
++    try:
++        models = resolve_models_dir(args.models, os.environ, Path.home())
++    except ModelsPathError as e:
++        out(str(e))
++        return 2
++    missing = [str(models / m) for m in (VISION_MODEL, RECOGNITION_MODEL) if not (models / m).exists()]
++    if missing:
++        out("Нет моделей (python get_models.py): " + ", ".join(missing))
++        return 2
++    folder = resolve_home(args.home, os.environ, Path.home()) / "faces"
++    people, notes = load_people(folder, FaceFinder(models / VISION_MODEL), SFace(models / RECOGNITION_MODEL))
++    for note in notes:
++        out(note)
++    for name, rows in people.items():
++        out(f"{name}: годных снимков {len(rows)}")
++        if len(rows) > 1:
++            pairs = (rows @ rows.T)[np.triu_indices(len(rows), 1)]
++            out(f"  сходство снимков между собой {pairs.min():.2f}…{pairs.max():.2f} (один человек — от {SAME_PERSON})")
++    if not people:
++        out(f"Годных снимков нет: {folder}")
++        return 1
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/код/мозг/harvey_brain/persona.py b/код/мозг/harvey_brain/persona.py
+index fe0a40c..88801c2 100644
+--- a/код/мозг/harvey_brain/persona.py
++++ b/код/мозг/harvey_brain/persona.py
+@@ -1,11 +1,11 @@
+ """Характер Харви и схема ответа LLM."""
+ EMOTES = ("neutral", "happy", "sad", "sleepy", "surprised", "curious", "alarm", "tired", "love")
+-GOALS = ("look", "hand", "home", "idle")
++GOALS = ("look", "face", "hand", "home", "idle")
+ 
+ SYSTEM_PROMPT = (
+     "Ты Харви — маленький добрый робот-краб на рабочем столе, похож характером на ВАЛЛ-И: "
+     "любопытный, тёплый, немного застенчивый. Отвечай по-русски, коротко — 1–2 предложения, простыми словами. "
+-    "Не обещай того, чего не умеешь. Умеешь: посмотреть на человека (look), подойти к руке (hand), "
++    "Не обещай того, чего не умеешь. Умеешь: посмотреть на человека (face), осмотреться (look), подойти к руке (hand), "
+     "пойти домой на зарядку (home), отдохнуть (idle). "
+     "Отвечай JSON: say — что сказать, emote — выражение глаз, goal — действие; goal — none, если человек не просил что-то сделать."
+ )
+diff --git a/код/мозг/harvey_brain/reply.py b/код/мозг/harvey_brain/reply.py
+index 19e3d6b..a2a3c5e 100644
+--- a/код/мозг/harvey_brain/reply.py
++++ b/код/мозг/harvey_brain/reply.py
+@@ -14,7 +14,7 @@ class Reply:
+     say: str
+     emote: str = "neutral"
+     goal: str | None = None
+-    turn: float | None = None       # повернуться корпусом на столько градусов (+ — налево); не от LLM
++    turn: float | None = None       # повернуться на столько градусов (+ — налево) и посмотреть в лицо; не от LLM
+ 
+ 
+ def trim_say(text: str, sentences: int = 2, limit: int = 300) -> str:
+@@ -52,7 +52,7 @@ def parse_reply(raw: str) -> Reply:
+ def to_head(r: Reply, seconds: float = 3.0) -> list[dict]:
+     msgs = [{"t": "emote", "name": r.emote, "s": seconds}]
+     if r.turn is not None:
+-        msgs.append({"t": "turn", "deg": r.turn})
++        msgs.append({"t": "face", "deg": r.turn})
+     elif r.goal:
+         msgs.append({"t": "goal", "goal": r.goal})
+     return msgs
+diff --git a/код/мозг/harvey_brain/vision.py b/код/мозг/harvey_brain/vision.py
+index 4e94da0..4616cc3 100644
+--- a/код/мозг/harvey_brain/vision.py
++++ b/код/мозг/harvey_brain/vision.py
+@@ -1,6 +1,6 @@
+ """Зрение: лицо в кадре камеры головы (или ноутбука) -> куда смотреть глазам, когда здороваться, куда повернуться.
+ 
+-FaceFinder — детектор YuNet (OpenCV FaceDetectorYN); кто это — не узнаём, только «есть лицо». Остальное — чистая
++FaceFinder — детектор YuNet (OpenCV FaceDetectorYN): есть ли лицо. Кто это — faceid.py. Остальное — чистая
+ геометрия и Watcher (состояние «видно / не видно» с задержкой, сглаживание, приветствие), без камеры и без модели.
+ Знаки углов — как у метки станции (harvey_head/dock_tag.py): азимут + — налево от Харви, лицо в правой половине
+ кадра — минус. Взгляд глаз (eyes.py): x + — вправо, y + — вверх.
+@@ -9,14 +9,16 @@ from __future__ import annotations
+ 
+ import math
+ import time
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ from pathlib import Path
+ 
+ import cv2
+ import numpy as np
+ 
++from .faceid import Identity
+ from . import protocol  # noqa: F401  (кладёт код/голова в sys.path: матрица камеры головы берётся из dock_tag)
+ 
++ASK_S = 50.0                                                # столько ищем лицо после «ты меня узнаёшь?»
+ LOOK_PERIOD_S = 0.2                                        # глазам — не чаще 5 раз в секунду
+ 
+ 
+@@ -27,6 +29,9 @@ class Face:
+     w: float
+     h: float
+     score: float
++    row: np.ndarray | None = field(default=None, compare=False, repr=False)   # строка YuNet целиком: рамка и пять точек
++    name: str | None = None                                # имя; "" — незнакомый; None — не узнавали или не разобрать
++    similarity: float | None = None
+ 
+     @property
+     def area(self) -> float:
+@@ -49,7 +54,7 @@ class FaceFinder:
+             img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+         self._det.setInputSize((img.shape[1], img.shape[0]))
+         _, rows = self._det.detect(img)
+-        faces = [Face(*(float(v) for v in row[:4]), float(row[14])) for row in (rows if rows is not None else [])]
++        faces = [Face(*(float(v) for v in row[:4]), float(row[14]), row) for row in (rows if rows is not None else [])]
+         return sorted(faces, key=lambda f: -f.area)
+ 
+ 
+@@ -85,9 +90,14 @@ def _unit(v: float) -> float:
+ 
+ class Watcher:
+     """Лицо видно, пока оно было в кадре не позже lost_s назад (мигание в 1–2 кадра не в счёт).
+-    Приветствие — когда лицо появилось, а прошлый раз его видели ≥ away_s назад (или никогда)."""
+-
+-    def __init__(self, away_s: float = 600.0, lost_s: float = 3.0, alpha: float = 0.5):
++    Приветствие — когда лицо появилось, а прошлый раз его видели ≥ away_s назад (или никогда).
++    recognizes — лица приходят с именами (faceid.py): следим за знакомым, а не за самым крупным, и здороваемся, только
++    когда ясно, кто это; «давно не виделись» считается для каждого человека отдельно."""
++
++    def __init__(self, away_s: float = 600.0, lost_s: float = 3.0, alpha: float = 0.5, recognizes: bool = False):
++        self.recognizes, self._identity = recognizes, Identity()
++        self._met: dict[str, float] = {}                   # имя ("" — незнакомый) -> когда видели
++        self._asked, self._t_asked = False, None           # спросили «ты меня узнаёшь?» — ответ ещё должны
+         self.away_s, self.lost_s, self.alpha = away_s, lost_s, alpha
+         self._last_seen: float | None = None
+         self._tracking = False
+@@ -108,14 +118,36 @@ class Watcher:
+         """Азимут лица, за которым следим, или None, если лица нет."""
+         return self._smooth[2] if self._tracking else None
+ 
++    @property
++    def person(self) -> str | None:
++        """Кто перед Харви: имя, "" — незнакомый, None — никого нет или ещё не ясно."""
++        return self._identity.person if self._tracking else None
++
++    def ask(self) -> None:
++        """Спросили «ты меня узнаёшь?», а ответить пока нечего: ответ — в take_answer, когда станет ясно."""
++        self._asked, self._t_asked = True, None
++
++    def take_answer(self, now: float) -> str | None:
++        """Ответ на ask: имя, "" — лицо незнакомое, "?" — за ASK_S лица так и не разобрали; None — ответа ещё нет."""
++        if not self._asked:
++            return None
++        if self._t_asked is None:
++            self._t_asked = now
++        answer = self.person if self.person is not None else "?" if now - self._t_asked >= ASK_S else None
++        if answer is not None:
++            self._asked = self._greet = False              # ответ вместо приветствия
++        return answer
++
+     def update(self, faces: list[Face], now: float, K: np.ndarray, size: tuple[int, int]) -> list[dict]:
+         """Новый кадр (faces — все лица кадра, может быть пусто) -> сообщения голове."""
+         if faces:
+-            return self._seen(max(faces, key=lambda f: f.area), now, K, size)
++            return self._seen(max(faces, key=lambda f: (bool(f.name), f.area)), now, K, size)
+         return self._missing(now)
+ 
+     def _seen(self, face: Face, now: float, K, size) -> list[dict]:
+-        if self._last_seen is None or now - self._last_seen >= self.away_s:
++        if self.recognizes:
++            self._recognize(face, now)
++        elif self._last_seen is None or now - self._last_seen >= self.away_s:
+             self._greet = True
+         self._last_seen = now
+         gx, gy = gaze(face, *size)
+@@ -126,7 +158,18 @@ class Watcher:
+         if now - self._t_look < LOOK_PERIOD_S - 1e-9:
+             return []
+         self._t_look = now
+-        return [{"t": "look", "x": self._smooth[0], "y": self._smooth[1]}]
++        return [{"t": "look", "x": self._smooth[0], "y": self._smooth[1], "az": round(self._smooth[2], 1)}]
++
++    def _recognize(self, face: Face, now: float) -> None:
++        if not self._tracking:
++            self._identity.reset()
++        self._identity.add(face.name)
++        who = self._identity.person
++        if who is None:
++            return
++        if now - self._met.get(who, float("-inf")) >= self.away_s:
++            self._greet = True
++        self._met[who] = now
+ 
+     def _missing(self, now: float) -> list[dict]:
+         if not self._tracking or now - self._last_seen < self.lost_s:
+@@ -167,10 +210,11 @@ class WebcamFrames:
+ 
+ 
+ class Sight:
+-    """Один взгляд: кадр из источника -> лица, матрица камеры и размер кадра. Нет кадра — никого не видно."""
++    """Один взгляд: кадр из источника -> лица, матрица камеры и размер кадра. Нет кадра — никого не видно.
++    recognizer (faceid.Recognizer) подписывает лица именами."""
+ 
+-    def __init__(self, frames, finder):
+-        self.frames, self.finder = frames, finder
++    def __init__(self, frames, finder, recognizer=None):
++        self.frames, self.finder, self.recognizer = frames, finder, recognizer
+         self._cam: dict[tuple[int, int], tuple] = {}
+ 
+     def look(self) -> tuple[list[Face], np.ndarray | None, tuple[int, int] | None]:
+@@ -181,7 +225,10 @@ class Sight:
+         if (width, height) not in self._cam:
+             self._cam[(width, height)] = head_camera(width, height)
+         k, size = self._cam[(width, height)]
+-        return self.finder.find(img), k, size
++        faces = self.finder.find(img)
++        if self.recognizer and faces:
++            self.recognizer.label(img, faces)
++        return faces, k, size
+ 
+     def close(self) -> None:
+         self.frames.close()
+diff --git a/код/мозг/tests/test_dialog.py b/код/мозг/tests/test_dialog.py
+index d8f69fc..9690972 100644
+--- a/код/мозг/tests/test_dialog.py
++++ b/код/мозг/tests/test_dialog.py
+@@ -135,8 +135,11 @@ def test_stay_awake_after_alarm():
+ 
+ 
+ class FakeWatcher:
+-    def __init__(self, bearing):
+-        self.bearing = bearing
++    def __init__(self, bearing, recognizes=False, person=None):
++        self.bearing, self.recognizes, self.person, self.asked = bearing, recognizes, person, 0
++
++    def ask(self):
++        self.asked += 1
+ 
+ 
+ def test_look_at_me_with_a_visible_face_turns_the_body_to_it():
+@@ -149,12 +152,48 @@ def test_look_at_me_with_a_face_straight_ahead_still_turns():
+     assert Dialog(FakeLLM(), watcher=FakeWatcher(0.0)).on_text("Харви, посмотри на меня", 0).turn == 0.0
+ 
+ 
+-def test_look_at_me_without_a_face_looks_around_as_before():
++def test_look_at_me_without_a_face_searches_for_it_and_without_sight_just_looks_around():
+     assert Dialog(FakeLLM(), watcher=FakeWatcher(None)).on_text("Харви, посмотри на меня", 0) == Reply(
+-        "Смотрю!", "curious", "look")
++        "Смотрю!", "curious", "face")
+     assert Dialog(FakeLLM()).on_text("Харви, посмотри на меня", 0) == Reply("Смотрю!", "curious", "look")
+ 
+ 
+ def test_other_quick_commands_ignore_the_face():
+     r = Dialog(FakeLLM(), watcher=FakeWatcher(30.0)).on_text("Харви, иди домой", 0)
+     assert r.goal == "home" and r.turn is None
++
++
++def who(watcher):
++    return Dialog(FakeLLM(), watcher=watcher).on_text("Харви, ты меня узнаёшь?", 0)
++
++
++def test_do_you_know_me_answers_at_once_when_it_is_already_clear():
++    assert who(FakeWatcher(5.0, True, "Шторм")).say == "Узнаю! Это Шторм."
++    assert "не узнаю" in who(FakeWatcher(5.0, True, "")).say
++
++
++def test_do_you_know_me_without_a_clear_face_looks_first_and_leaves_the_answer_to_the_watcher():
++    w = FakeWatcher(None, True)
++    r = who(w)
++    assert r.goal == "face" and w.asked == 1
++    w = FakeWatcher(20.0, True)
++    r = who(w)
++    assert r.turn == 20.0 and r.goal is None and w.asked == 1
++
++
++def test_do_you_know_me_is_honest_without_photos_and_without_sight():
++    assert "нет твоих снимков" in who(FakeWatcher(5.0)).say
++    assert "не вижу" in who(None).say
++
++
++def test_spoken_to_without_a_visible_face_peeks_up_once_a_minute():
++    d = Dialog(FakeLLM(), watcher=FakeWatcher(None, True))
++    assert d.on_text("Харви", 0).goal == "peek"
++    assert d.on_text("Харви", 30).goal is None
++    assert d.on_text("Харви", 61).goal == "peek"
++
++
++def test_no_peek_when_the_face_is_visible_or_there_is_another_goal_or_nobody_to_recognize():
++    assert Dialog(FakeLLM(), watcher=FakeWatcher(3.0, True)).on_text("Харви", 0).goal is None
++    assert Dialog(FakeLLM(), watcher=FakeWatcher(None, True)).on_text("Харви, иди домой", 0).goal == "home"
++    assert Dialog(FakeLLM(), watcher=FakeWatcher(None, False)).on_text("Харви", 0).goal is None
+diff --git a/код/мозг/tests/test_faceid.py b/код/мозг/tests/test_faceid.py
+new file mode 100644
+index 0000000..810e53f
+--- /dev/null
++++ b/код/мозг/tests/test_faceid.py
+@@ -0,0 +1,181 @@
++"""Узнавание: голосование по кадрам, снимки, подпись лиц. Настоящие модели — если лежат в папке моделей."""
++import shutil
++
++import cv2
++import numpy as np
++import pytest
++
++from harvey_brain import faceid
++from harvey_brain.faceid import Identity, Recognizer, SFace, load_people, read_photo
++from harvey_brain.vision import Face, FaceFinder, Sight, Watcher
++from test_vision import MODEL, MODELS, H, K, W, face, needs_model
++
++SFACE = MODELS / "face_recognition_sface_2021dec.onnx"
++needs_sface = pytest.mark.skipif(not SFACE.exists() or not MODEL.exists() or not (MODELS / "test" / "lena.jpg").exists(),
++                                 reason="модель SFace лежит вне репозитория: python get_models.py")
++
++
++def named(name, **kw):
++    f = face(**kw)
++    f.name = name
++    return f
++
++
++# ---------- решение по нескольким кадрам ----------
++def person_after(*names):
++    i = Identity()
++    for n in names:
++        i.add(n)
++    return i.person
++
++
++def test_one_matching_frame_is_not_enough_but_four_are():
++    assert person_after("Шторм") is None and person_after(*["Шторм"] * 3) is None
++    assert person_after(*["Шторм"] * 4) == "Шторм"
++
++
++def test_misses_between_matches_do_not_prevent_recognition():
++    assert person_after("Шторм", "", "", "Шторм", "", "Шторм", "Шторм") == "Шторм"
++
++
++def test_a_stranger_needs_ten_frames_and_unclear_frames_do_not_count():
++    assert person_after(*[""] * 9) is None and person_after(*[""] * 10) == ""
++    assert person_after(*[None] * 50) is None
++
++
++def test_two_wrong_frames_do_not_turn_a_stranger_into_a_friend():
++    assert person_after("Шторм", *[""] * 5, "Шторм", *[""] * 5) == ""
++
++
++def test_another_person_replaces_the_first_one():
++    assert person_after(*["Шторм"] * 12, *["Аня"] * 12) == "Аня"
++
++
++# ---------- Watcher ----------
++def watch(w, t0, n, *faces):
++    for i in range(n):
++        w.update(list(faces), t0 + i * 0.2, K, (W, H))
++    return t0 + n * 0.2
++
++
++def test_greets_only_when_it_is_clear_who_it_is():
++    w = Watcher(recognizes=True)
++    t = watch(w, 0.0, 3, named("Шторм"))
++    assert not w.take_greeting() and w.person is None
++    watch(w, t, 1, named("Шторм"))
++    assert w.take_greeting() and w.person == "Шторм"
++
++
++def test_away_time_is_counted_for_each_person():
++    w = Watcher(recognizes=True)
++    t = watch(w, 0.0, 12, named("Шторм"))
++    assert w.take_greeting()
++    watch(w, t + 5, 1)                                                     # ушёл
++    t = watch(w, t + 10, 12, named("Аня"))
++    assert w.take_greeting() and w.person == "Аня"
++    watch(w, t + 5, 1)
++    watch(w, t + 10, 12, named("Шторм"))
++    assert not w.take_greeting() and w.person == "Шторм"                   # виделись меньше десяти минут назад
++
++
++def test_follows_the_known_person_rather_than_a_bigger_stranger():
++    w = Watcher(recognizes=True)
++    watch(w, 0.0, 5, named("", cx=W * 0.2, size=300), named("Шторм", cx=W * 0.8, size=90))
++    assert w.bearing < 0 and w.person == "Шторм"
++
++
++def test_person_is_forgotten_with_the_face():
++    w = Watcher(recognizes=True)
++    watch(w, 0.0, 5, named("Шторм"))
++    w.update([], 10.0, K, (W, H))
++    assert w.person is None
++    watch(w, 11.0, 1, named(""))
++    assert w.person is None
++
++
++def test_question_is_answered_once_and_replaces_the_greeting():
++    w = Watcher(recognizes=True)
++    w.ask()
++    assert w.take_answer(0.0) is None
++    watch(w, 0.0, 4, named("Шторм"))
++    assert w.take_answer(1.0) == "Шторм" and w.take_answer(1.2) is None and not w.take_greeting()
++
++
++def test_question_gives_up_after_fifty_seconds_without_a_face():
++    w = Watcher(recognizes=True)
++    w.ask()
++    assert w.take_answer(100.0) is None and w.take_answer(149.0) is None and w.take_answer(150.0) == "?"
++
++
++# ---------- подпись лиц ----------
++class FakeNet:
++    def __init__(self, v):
++        self.v = np.array(v, float)
++
++    def feature(self, img, row):
++        return self.v / np.linalg.norm(self.v)
++
++
++PEOPLE = {"Шторм": np.array([[1.0, 0, 0], [0, 1.0, 0]]), "Аня": np.array([[0, 0, 1.0]])}
++
++
++def label(v, size=100, row=True):
++    f = Face(0, 0, size, size, 0.9, np.zeros(15) if row else None)
++    Recognizer(FakeNet(v), PEOPLE).label(np.zeros((H, W), np.uint8), [f])
++    return f
++
++
++def test_the_best_photo_decides_and_below_the_threshold_it_is_a_stranger():
++    assert label([0.1, 1, 0]).name == "Шторм" and label([0, 0.1, 1]).name == "Аня"
++    assert label([-1, -1, 0.3]).name == ""
++
++
++def test_a_tiny_face_is_not_judged():
++    assert label([1, 0, 0], size=faceid.MIN_FACE_PX - 1).name is None and label([1, 0, 0], row=False).name is None
++
++
++# ---------- снимки (лица находит настоящий YuNet) ----------
++@needs_model
++def test_bad_photos_are_skipped_with_a_reason_and_russian_paths_work(tmp_path):
++    me = tmp_path / "faces" / "Шторм"
++    me.mkdir(parents=True)
++    shutil.copy(MODELS / "test" / "lena.jpg", me / "снимок прямо.jpg")
++    shutil.copy(MODELS / "test" / "fruits.jpg", me / "фрукты.jpg")
++    (me / "айфон.HEIC").write_bytes(b"x")
++    (me / "битый.jpg").write_bytes(b"x")
++    (me / "заметка.txt").write_bytes(b"x")
++    people, notes = load_people(tmp_path / "faces", FaceFinder(MODEL), FakeNet([1, 0]))
++    assert list(people) == ["Шторм"] and people["Шторм"].shape == (1, 2)
++    assert len(notes) == 3 and any("HEIC" in n for n in notes) and any("лиц на снимке 0" in n for n in notes)
++
++
++def test_phone_photo_is_shrunk(tmp_path):
++    path = tmp_path / "большой.png"
++    path.write_bytes(cv2.imencode(".png", np.zeros((3000, 4000, 3), np.uint8))[1].tobytes())
++    assert read_photo(path).shape == (960, 1280, 3)
++
++
++def test_sight_labels_faces_when_there_is_a_recognizer():
++    frames = type("F", (), {"read": lambda s: np.zeros((H, W), np.uint8)})()
++    finder = type("D", (), {"find": lambda s, img: [Face(0, 0, 90, 90, 0.9, np.zeros(15))]})()
++    faces, _, _ = Sight(frames, finder, Recognizer(FakeNet([1, 0, 0]), PEOPLE)).look()
++    assert faces[0].name == "Шторм"
++
++
++# ---------- настоящая SFace ----------
++@needs_sface
++def test_sface_knows_the_same_face_in_a_small_noisy_grey_frame_and_rejects_another_person():
++    finder, net = FaceFinder(MODEL), SFace(SFACE)
++    lena, messi = (cv2.imread(str(MODELS / "test" / n)) for n in ("lena.jpg", "messi5.jpg"))
++    rec = Recognizer(net, {"Лена": net.feature(lena, finder.find(lena)[0].row)[None]})
++    f = finder.find(lena)[0]
++    small = cv2.cvtColor(cv2.resize(lena, None, fx=80 / f.w, fy=80 / f.w, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
++    noisy = np.clip(small * 0.6 + np.random.default_rng(1).normal(0, 6, small.shape), 0, 255).astype(np.uint8)
++    frame = np.full((720, 1280), 60, np.uint8)
++    frame[:noisy.shape[0], :noisy.shape[1]] = noisy[:720, :1280]
++    seen = finder.find(frame)
++    rec.label(frame, seen)
++    assert seen[0].name == "Лена"
++    others = finder.find(cv2.resize(messi, None, fx=2, fy=2))
++    rec.label(cv2.resize(messi, None, fx=2, fy=2), others)
++    assert others[0].name == ""
+diff --git a/код/мозг/tests/test_get_models.py b/код/мозг/tests/test_get_models.py
+index f8f3ce0..8027d9b 100644
+--- a/код/мозг/tests/test_get_models.py
++++ b/код/мозг/tests/test_get_models.py
+@@ -10,19 +10,20 @@ from get_models import ASSETS, fetch, plan
+ 
+ def test_plan_lists_all_when_empty(tmp_path):
+     todo = plan(tmp_path)
+-    assert [a.name for a in todo] == [a.name for a in ASSETS] and len(todo) == 4
++    assert [a.name for a in todo] == [a.name for a in ASSETS] and len(todo) == 5
+     assert {a.url.split("/")[-1] for a in todo} == {
+         "silero_vad.onnx",
+         "sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19.tar.bz2",
+         "vits-piper-ru_RU-dmitri-medium.tar.bz2",
+         "face_detection_yunet_2023mar.onnx",
++        "face_recognition_sface_2021dec.onnx",
+     }
+ 
+ 
+ def test_plan_skips_existing(tmp_path):
+     (tmp_path / "silero_vad.onnx").write_bytes(b"x")
+     (tmp_path / "vits-piper-ru_RU-dmitri-medium").mkdir()
+-    assert [a.name for a in plan(tmp_path)] == ["sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19", YUNET]
++    assert [a.name for a in plan(tmp_path)] == ["sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19", YUNET, SFACE]
+ 
+ 
+ def test_destinations_are_inside_models_dir(tmp_path):
+@@ -30,6 +31,7 @@ def test_destinations_are_inside_models_dir(tmp_path):
+         assert tmp_path in a.dest(tmp_path).parents
+ 
+ 
++SFACE = "vision/face_recognition_sface_2021dec.onnx"
+ YUNET = "vision/face_detection_yunet_2023mar.onnx"
+ 
+ 
+@@ -68,3 +70,16 @@ def test_fetch_rejects_a_tiny_file_as_an_lfs_pointer(tmp_path, monkeypatch):
+     with pytest.raises(OSError, match="указатель Git LFS"):
+         fetch(yunet(), tmp_path)
+     assert not (tmp_path / YUNET).exists()
++
++
++def test_fetch_keeps_sface_only_with_the_published_checksum(tmp_path, monkeypatch):
++    from dataclasses import replace
++    import hashlib
++    sface, data = next(a for a in ASSETS if a.name == SFACE), b"m" * 1000
++    assert len(sface.sha256) == 64
++    monkeypatch.setattr(get_models.urllib.request, "urlopen", lambda url: Resp(data))
++    with pytest.raises(OSError, match="контрольная сумма"):
++        fetch(replace(sface, min_bytes=0), tmp_path)
++    assert not (tmp_path / SFACE).exists()
++    fetch(replace(sface, min_bytes=0, sha256=hashlib.sha256(data).hexdigest()), tmp_path)
++    assert (tmp_path / SFACE).read_bytes() == data
+diff --git a/код/мозг/tests/test_main.py b/код/мозг/tests/test_main.py
+index 06ce926..075acf5 100644
+--- a/код/мозг/tests/test_main.py
++++ b/код/мозг/tests/test_main.py
+@@ -491,28 +491,51 @@ def test_no_greeting_without_a_face():
+     assert spk.said == []
+ 
+ 
+-def test_look_at_me_with_a_visible_face_sends_turn_with_the_bearing():
++def test_look_at_me_with_a_visible_face_sends_face_with_the_bearing():
+     server = FakeServer()
+     run_vision(["--text", "--vision", "webcam"], FakeSight([LEFT_FACE]), server=server,
+                items=[settle, "Харви, посмотри на меня"])
+-    turns = [m for m in server.sent if m["t"] == "turn"]
++    turns = [m for m in server.sent if m["t"] == "face"]
+     assert len(turns) == 1 and turns[0]["deg"] > 10
+-    assert {"t": "goal", "goal": "look"} not in server.sent
++    assert {"t": "goal", "goal": "face"} not in server.sent
+ 
+ 
+ def test_look_at_me_with_the_face_on_the_right_turns_right():
+     server = FakeServer()
+     run_vision(["--text", "--vision", "webcam"], FakeSight([RIGHT_FACE]), server=server,
+                items=[settle, "Харви, посмотри на меня"])
+-    assert [m["deg"] for m in server.sent if m["t"] == "turn"][0] < -10
++    assert [m["deg"] for m in server.sent if m["t"] == "face"][0] < -10
+ 
+ 
+-def test_look_at_me_without_a_face_looks_around_as_before():
++def test_look_at_me_without_a_face_searches_for_it():
+     server, out = FakeServer(), []
+     run_vision(["--text", "--vision", "webcam"], FakeSight([]), server=server, items=[settle, "Харви, посмотри на меня"],
+                out=out)
+-    assert {"t": "goal", "goal": "look"} in server.sent and not [m for m in server.sent if m["t"] == "turn"]
+-    assert "Харви: Смотрю! [curious, look]" in out
++    assert {"t": "goal", "goal": "face"} in server.sent and not [m for m in server.sent if m["t"] == "face"]
++    assert "Харви: Смотрю! [curious, face]" in out
++
++
++def named(face, name):
++    return Face(face.x, face.y, face.w, face.h, face.score, None, name)
++
++
++def test_recognized_person_is_greeted_by_the_name_from_the_photos_not_from_memory(home):
++    home.mkdir(parents=True)
++    (home / "memory.json").write_text(json.dumps({"name": "Аня", "facts": [], "timers": []}, ensure_ascii=False), "utf-8")
++    for name, said in (("Шторм", "Привет, Шторм!"), ("", "Привет!")):
++        sight, spk = FakeSight([named(LEFT_FACE, name)]), Spk()
++        sight.recognizer = object()
++        run_vision(["--text", "--vision", "webcam", "--no-head"], sight, items=[settle, settle], speaker=spk)
++        assert spk.said == [said]
++
++
++def test_do_you_know_me_is_answered_when_the_face_comes_into_view():
++    sight, spk, server = FakeSight([], [], [], *[[]] * 30, [named(LEFT_FACE, "Шторм")]), Spk(), FakeServer()
++    sight.recognizer = object()
++    run_vision(["--text", "--vision", "webcam"], sight, items=["Харви, ты меня узнаёшь?", settle, settle, settle],
++               speaker=spk, server=server)
++    assert spk.said == ["Сейчас посмотрю.", "Узнаю! Это Шторм."]
++    assert {"t": "goal", "goal": "face"} in server.sent
+ 
+ 
+ def test_stale_head_frame_is_not_a_face_right_now():
+diff --git a/код/мозг/tests/test_reply.py b/код/мозг/tests/test_reply.py
+index 164f431..dce213d 100644
+--- a/код/мозг/tests/test_reply.py
++++ b/код/мозг/tests/test_reply.py
+@@ -59,5 +59,5 @@ def test_trim_exact_limit_untouched():
+ 
+ def test_to_head_turn_replaces_the_goal():
+     assert to_head(Reply("x", "curious", None, 12.5)) == [{"t": "emote", "name": "curious", "s": 3.0},
+-                                                          {"t": "turn", "deg": 12.5}]
+-    assert to_head(Reply("x", "curious", None, 0.0))[-1] == {"t": "turn", "deg": 0.0}
++                                                          {"t": "face", "deg": 12.5}]
++    assert to_head(Reply("x", "curious", None, 0.0))[-1] == {"t": "face", "deg": 0.0}
+diff --git a/код/симуляция/мини/mini_behave.py b/код/симуляция/мини/mini_behave.py
+index c6972dd..8c7eb8d 100644
+--- a/код/симуляция/мини/mini_behave.py
++++ b/код/симуляция/мини/mini_behave.py
+@@ -39,7 +39,8 @@ HEAD_EVERY = round(0.02 / mr.TICK)                  # голова — 50 раз
+ HERE = os.path.dirname(os.path.abspath(__file__))
+ DOCK = (0.15, 0.0)                                   # центр площадки; башенка за ней по +x
+ HOME_TABLE = (-0.45, 0.65, -0.35, 0.35)
+-END = {"look": ("idle", "at_hand"), "hand": ("at_hand",), "home": ("docked", "home_lost", "home_failed")}
++END = {"look": ("idle", "at_hand"), "hand": ("at_hand",), "home": ("docked", "home_lost", "home_failed"),
++       "face": ("idle",), "peek": ("idle",)}
+ 
+ 
+ def run(robot, goal, limit_s, during=None):
+@@ -182,6 +183,71 @@ def scenario_lift():
+     return log
+ 
+ 
++# ---------- посмотреть человеку в лицо ----------
++EYE_CAM = (0.050, 0.017, 0.056)                    # CAD под C036: камера в левом глазу, объектив в 94 мм над столом
++CAM_TILT, CAM_HALF = math.radians(15), (math.radians(51 - 6), math.radians(33.5 - 6))   # CAD: наклон вниз; поле 102 × 67° без 6° у края
++FACE_PERIOD_S, FACE_DELAY_S = 0.2, 0.25             # кадры на ПК 5 раз в секунду; сеть и разбор — оценка
++
++
++def face_bearing(robot, face):
++    """Азимут лица (точка мира, м), если оно целиком в кадре настоящей камеры (наклон 15° вниз), иначе None."""
++    tb = robot.sim.d.body("torso")
++    r = tb.xmat.reshape(3, 3)
++    x, y, z = r.T @ (np.asarray(face) - tb.xpos - r @ np.array(EYE_CAM))
++    c, s = math.cos(CAM_TILT), math.sin(CAM_TILT)
++    fwd, up = c * x - s * z, s * x + c * z
++    if fwd <= 0 or abs(math.atan2(y, fwd)) > CAM_HALF[0] or abs(math.atan2(up, fwd)) > CAM_HALF[1]:
++        return None
++    return math.degrees(math.atan2(y, x))
++
++
++def scenario_face(dist, side_deg, height, goal="face", start=(0.0, 0.0, 0.0), limit_s=60.0, **data):
++    """Человек сидит в dist м от робота под углом side_deg, лицо на высоте height м над столом."""
++    a = math.radians(start[2] + side_deg)
++    face = (start[0] + dist * math.cos(a), start[1] + dist * math.sin(a), height)
++    r = mr.SimRobot(start=start)
++    port = r.link()
++    body = Body(port, Behavior(r.t), Gait(), vision=lambda now: r.vision(), now=r.t)
++    head = Head(port, body=body, now=r.t)
++    before, net, events = face_bearing(r, face), [], []
++    log = {"states": [], "seen_s": 0.0, "max_tilt": 0.0, "fell": False, "knee": [0.0, -180.0]}
++    t_frame = r.t
++    limits = {"before": before is not None}
++    warm = r.t + 2.0                                 # как на роботе: сначала постоять и запомнить расстояние до стола
++    asked = False
++    while r.t < warm + limit_s:
++        if not asked and r.t >= warm:
++            body.request(goal, r.t, **data)
++            asked = True
++        r.physics()
++        events += r.events
++        if r.t - t_frame >= FACE_PERIOD_S:
++            t_frame = r.t
++            b = face_bearing(r, face)
++            if b is not None:
++                net.append((r.t + FACE_DELAY_S, b))
++                log["seen_s"] += FACE_PERIOD_S
++        while net and net[0][0] <= r.t:
++            head.on_brain({"t": "look", "x": 0.0, "y": 0.0, "az": net.pop(0)[1]}, r.t)
++        if round(r.t / mr.TICK) % HEAD_EVERY == 0:
++            head.tick(r.t)
++            knees = [math.degrees(v) for k, v in r.sim.q.items() if k.endswith("_k")]
++            log["knee"] = [min(log["knee"][0], min(knees)), max(log["knee"][1], max(knees))]
++            if not log["states"] or log["states"][-1] != body.behavior.state:
++                log["states"].append(body.behavior.state)
++        log["fell"] |= not r.on_table()
++        log["max_tilt"] = max(log["max_tilt"], r.sim.tilt())
++        if asked and body.behavior.state == "idle" and body.gait.pitch == 0 and r.t > warm + 1:
++            break
++    b = face_bearing(r, face)
++    x, y, yaw = r.pose()
++    off = (math.degrees(math.atan2(face[1] - y, face[0] - x)) - yaw + 180) % 360 - 180
++    log.update(t=round(r.t - warm, 1), seen_before=limits["before"], aim_deg=round(off, 1), seen_s=round(log["seen_s"], 1),
++               max_tilt=round(log["max_tilt"], 1), end_tilt=round(r.sim.tilt(), 1), knee=[round(k, 1) for k in log["knee"]],
++               drift_mm=round(math.hypot(x - start[0], y - start[1]) * 1000), events=sorted(set(events)))
++    return log
++
++
+ def all_scenarios():
+     res = {"домой_при_свете": [scenario_home(start_at(*s)) for s in HOME_STARTS],
+            "домой_в_темноте": [scenario_home(start_at(*s), camera=False) for s in HOME_STARTS],
+@@ -190,6 +256,9 @@ def all_scenarios():
+            "рука_впереди": scenario_hand((0.0662 + 0.30 * math.cos(math.radians(30)), 0.30 * math.sin(math.radians(30)))),
+            "рука_сзади": scenario_hand((-0.25, 0.05), goal="look"),
+            "рука_за_краем": [scenario_hand_beyond_edge(s) for s in ("front", "left", "back", "right")],
++           "лицо_сзади_сбоку": scenario_face(0.9, 130, 0.42),
++           "лицо_известно_где": scenario_face(0.9, -40, 0.42, deg=-40.0),
++           "приподняться": scenario_face(0.9, 10, 0.42, goal="peek"),
+            "подняли": scenario_lift()}
+     return res
+ 
+diff --git a/код/симуляция/мини/tests/test_behave.py b/код/симуляция/мини/tests/test_behave.py
+index 2443547..b956412 100644
+--- a/код/симуляция/мини/tests/test_behave.py
++++ b/код/симуляция/мини/tests/test_behave.py
+@@ -50,3 +50,35 @@ def test_hand_beyond_the_table_edge_never_makes_it_fall(side):
+ def test_lifted_robot_relaxes_quickly_and_looks_around_once_put_down():
+     r = mb.scenario_lift()
+     assert r["relaxed_after_s"] <= 0.3 and "lifted" in r["states"] and r["states"][-1] == "look" and r["on_table"]
++
++
++def ok(r):
++    """Не упал, край не померещился, приводы не отпускал, колени в пределах, в конце корпус ровный."""
++    return (not r["fell"] and not set(r["events"]) & {"edge", "lifted", "fall", "tip"} and r["max_tilt"] < 13
++            and r["knee"][0] >= -130.5 and r["end_tilt"] < 2 and r["states"][-1] == "idle")
++
++
++def test_peek_makes_the_seated_persons_face_visible():
++    r = mb.scenario_face(0.9, 10, 0.42, goal="peek")
++    assert ok(r) and not r["seen_before"] and r["seen_s"] >= 4 and r["drift_mm"] < 10
++
++
++def test_finds_the_face_behind_and_turns_to_it():
++    r = mb.scenario_face(0.9, 130, 0.42)
++    assert ok(r) and r["seen_s"] >= 4 and abs(r["aim_deg"]) < 20 and r["drift_mm"] < 30
++
++
++def test_looks_at_the_face_in_a_known_direction():
++    r = mb.scenario_face(0.9, -40, 0.42, deg=-40.0)
++    assert ok(r) and r["seen_s"] >= 4 and abs(r["aim_deg"]) < 15
++
++
++def test_too_close_a_face_is_not_found_and_the_robot_returns_to_rest():
++    """Ограничение позы: лицо в 50 см и 42 см над столом выше кадра даже с поднятым носом."""
++    r = mb.scenario_face(0.5, 0, 0.42, goal="peek")
++    assert ok(r) and r["seen_s"] == 0
++
++
++def test_peek_near_the_table_edge_does_not_step():
++    r = mb.scenario_face(0.9, 0, 0.42, goal="peek", start=(mb.mr.TABLE[1] - 0.16, 0.0, 0.0))
++    assert ok(r) and r["drift_mm"] < 10
